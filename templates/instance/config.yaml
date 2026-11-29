@@ -1,0 +1,32 @@
+# Replaced by init-instance. Shown here so the template tree documents the shape.
+schema_version: 1
+
+project:
+  name: ""
+  display_name: ""
+
+target:
+  fork_url: ""
+  upstream_url: ""
+  default_branch: ""
+  local_path: null
+
+github:
+  issues_enabled: true
+  projects_enabled: true
+  draft_pr_for_design: true
+  approval_timeout_hours: 72
+
+paths:
+  instance_root: ""
+  tasks_root: ""
+
+memory:
+  project_file: memory/project.md
+  decisions_file: memory/decisions.md
+
+agents:
+  triage: agents/triage
+  design: agents/design
+  implement: agents/implement
+  review: agents/review

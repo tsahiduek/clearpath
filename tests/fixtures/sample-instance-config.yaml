@@ -1,0 +1,32 @@
+# Shape written by init-instance. Values here are the Medusa demo; tests compare keys.
+schema_version: 1
+
+project:
+  name: medusa
+  display_name: Medusa Commerce
+
+target:
+  fork_url: https://github.com/tsahiduek/medusa
+  upstream_url: https://github.com/medusajs/medusa
+  default_branch: main
+  local_path: null
+
+github:
+  issues_enabled: true
+  projects_enabled: true
+  draft_pr_for_design: true
+  approval_timeout_hours: 72
+
+paths:
+  instance_root: instances/medusa
+  tasks_root: instances/medusa/tasks
+
+memory:
+  project_file: memory/project.md
+  decisions_file: memory/decisions.md
+
+agents:
+  triage: agents/triage
+  design: agents/design
+  implement: agents/implement
+  review: agents/review

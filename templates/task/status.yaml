@@ -1,0 +1,18 @@
+# Written by init-task. branch stays null until Design.
+uuid: null
+project: null
+short_title: null
+folder: null
+stage: triage
+approval: pending
+issue_number: null
+issue_url: null
+branch: null
+draft_pr_url: null
+blocked:
+  reason: null
+  decision: null
+  who_must_answer: null
+  choices: null
+created_at: null
+updated_at: null
