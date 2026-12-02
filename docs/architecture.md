@@ -49,11 +49,11 @@ On the writable repository only:
 clearpath/<project>/<short-title>
 ```
 
-Example: `clearpath/medusa/add-cart-validation`.
+Example: `clearpath/<project>/add-cart-validation`.
 
-If that branch already exists, append a hyphen and the first 8 characters of the task UUID: `clearpath/medusa/add-cart-validation-550e8400`. Do not suffix a branch that is free. `scripts/lib/branch.mjs` implements the rule. Phase 0 does not create the branch.
+If that branch already exists, append a hyphen and the first 8 characters of the task UUID: `clearpath/<project>/add-cart-validation-550e8400`. Do not suffix a branch that is free. `scripts/lib/branch.mjs` implements the rule. Phase 0 does not create the branch.
 
-The `<project>` segment is the instance folder name for any target, not a Medusa-specific path.
+The `<project>` segment is the instance folder name for whatever target the instance points at.
 
 ## What Phase 0 does not do
 

@@ -2,23 +2,18 @@
 
 A person runs instance init **once** per target repository. Task folders are not created by that person and not by a poller. A hosted run creates a task when a GitHub issue event arrives. See `hosted-agents.md`.
 
-## Demo URLs
+## Target URL
 
-The demo instance is optional. Do not commit `instances/medusa/` with credentials in it. The URLs, when you choose to init that demo, are:
+The instance folder is `instances/<project>/`. The target app repo is `<target-repo-url>`. An optional upstream reference is `<upstream-repo-url>`. Do not commit credentials in the instance folder.
 
-| Role | URL |
-|------|-----|
-| Writable (`target.fork_url`) | https://github.com/tsahiduek/medusa |
-| Upstream (`target.upstream_url`) | https://github.com/medusajs/medusa |
-
-Init does not special-case those repositories. It parses the writable URL and asks GitHub for that repository's default branch. Any `https://github.com/<owner>/<repo>` works the same way. Fork or not is irrelevant. The upstream URL is stored and is not queried.
+Init does not special-case a repository. It parses `<target-repo-url>` and asks GitHub for that repository's default branch. Any `https://github.com/<owner>/<repo>` works the same way. Fork or not is irrelevant. The upstream URL is stored and is not queried.
 
 ```bash
 npm run init:instance -- \
-  --name medusa \
-  --fork-url https://github.com/tsahiduek/medusa \
-  --upstream-url https://github.com/medusajs/medusa \
-  --display-name "Medusa Commerce"
+  --name <project> \
+  --fork-url <target-repo-url> \
+  --upstream-url <upstream-repo-url> \
+  --display-name "<display name>"
 ```
 
 `--local-path` is optional. It records a checkout path for local runs. It is not a credential and hosted runs do not need it. Init does not clone either URL.
@@ -30,11 +25,11 @@ npm run init:instance -- \
 ```yaml
 schema_version: 1
 project:
-  name: medusa
-  display_name: Medusa Commerce
+  name: <project>
+  display_name: <display name>
 target:
-  fork_url: https://github.com/tsahiduek/medusa
-  upstream_url: https://github.com/medusajs/medusa
+  fork_url: <target-repo-url>
+  upstream_url: <upstream-repo-url>
   default_branch: main   # whatever GitHub reports for fork_url
   local_path: null
 github:
@@ -43,8 +38,8 @@ github:
   draft_pr_for_design: true
   approval_timeout_hours: 72
 paths:
-  instance_root: instances/medusa
-  tasks_root: instances/medusa/tasks
+  instance_root: instances/<project>
+  tasks_root: instances/<project>/tasks
 memory:
   project_file: memory/project.md
   decisions_file: memory/decisions.md
@@ -83,9 +78,9 @@ Requires an existing instance.
 
 ```bash
 npm run init:task -- \
-  --project medusa \
+  --project <project> \
   --issue-number 123 \
-  --issue-url https://github.com/tsahiduek/medusa/issues/123 \
+  --issue-url <target-repo-url>/issues/123 \
   --short-title add-cart-validation
 ```
 

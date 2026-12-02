@@ -7,32 +7,32 @@ describe("task branch names", () => {
   it("uses clearpath/<project>/<short-title>", () => {
     expect(
       taskBranchName({
-        project: "medusa",
+        project: "acme",
         shortTitle: "add-cart-validation",
         uuid,
         existingBranches: [],
       }),
-    ).toBe("clearpath/medusa/add-cart-validation");
+    ).toBe("clearpath/acme/add-cart-validation");
   });
 
   it("appends the first 8 characters of the uuid only when that branch already exists", () => {
     expect(
       taskBranchName({
-        project: "medusa",
+        project: "acme",
         shortTitle: "add-cart-validation",
         uuid,
-        existingBranches: ["clearpath/medusa/add-cart-validation"],
+        existingBranches: ["clearpath/acme/add-cart-validation"],
       }),
-    ).toBe("clearpath/medusa/add-cart-validation-550e8400");
+    ).toBe("clearpath/acme/add-cart-validation-550e8400");
   });
 
-  it("does not suffix a branch that is still free, including for a non-medusa project", () => {
+  it("does not suffix a branch that is still free for another project", () => {
     expect(
       taskBranchName({
         project: "widgets",
         shortTitle: "fix-tax",
         uuid,
-        existingBranches: ["clearpath/medusa/fix-tax"],
+        existingBranches: ["clearpath/acme/fix-tax"],
       }),
     ).toBe("clearpath/widgets/fix-tax");
   });

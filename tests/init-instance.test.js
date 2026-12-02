@@ -60,28 +60,28 @@ describe("init-instance", () => {
     expect(github.requests.map((request) => request.path)).toEqual(["/repos/example/widgets"]);
   });
 
-  it("stores demo fork and upstream URLs without treating Medusa as a special case", async () => {
+  it("stores the writable and upstream URLs of whatever repository was given", async () => {
     const { root, github } = await setup({
-      defaultBranch: ({ owner, repo }) => (owner === "tsahiduek" && repo === "medusa" ? "develop" : "main"),
+      defaultBranch: ({ owner, repo }) => (owner === "example" && repo === "acme" ? "develop" : "main"),
     });
     const result = await runScript(
       SCRIPT,
       initArgs({
-        name: "medusa",
-        forkUrl: "https://github.com/tsahiduek/medusa.git",
-        upstreamUrl: "https://github.com/medusajs/medusa",
-        displayName: "Medusa Commerce",
+        name: "acme",
+        forkUrl: "https://github.com/example/acme.git",
+        upstreamUrl: "https://github.com/upstream/acme",
+        displayName: "Acme Catalog",
       }),
       { root, githubBase: github.base },
     );
 
     expect(result.code, result.stderr).toBe(0);
-    const config = parse(await fs.readFile(path.join(root, "instances", "medusa", "config.yaml"), "utf8"));
-    expect(config.target.fork_url).toBe("https://github.com/tsahiduek/medusa");
-    expect(config.target.upstream_url).toBe("https://github.com/medusajs/medusa");
+    const config = parse(await fs.readFile(path.join(root, "instances", "acme", "config.yaml"), "utf8"));
+    expect(config.target.fork_url).toBe("https://github.com/example/acme");
+    expect(config.target.upstream_url).toBe("https://github.com/upstream/acme");
     expect(config.target.default_branch).toBe("develop");
-    expect(config.project.name).toBe("medusa");
-    expect(github.requests.map((request) => request.path)).toEqual(["/repos/tsahiduek/medusa"]);
+    expect(config.project.name).toBe("acme");
+    expect(github.requests.map((request) => request.path)).toEqual(["/repos/example/acme"]);
   });
 
   it("matches the sample config shape", async () => {
@@ -89,16 +89,16 @@ describe("init-instance", () => {
     const result = await runScript(
       SCRIPT,
       initArgs({
-        name: "medusa",
-        forkUrl: "https://github.com/tsahiduek/medusa",
-        upstreamUrl: "https://github.com/medusajs/medusa",
-        displayName: "Medusa Commerce",
+        name: "acme",
+        forkUrl: "https://github.com/example/acme",
+        upstreamUrl: "https://github.com/upstream/acme",
+        displayName: "Acme Catalog",
       }),
       { root, githubBase: github.base },
     );
     expect(result.code, result.stderr).toBe(0);
 
-    const written = parse(await fs.readFile(path.join(root, "instances", "medusa", "config.yaml"), "utf8"));
+    const written = parse(await fs.readFile(path.join(root, "instances", "acme", "config.yaml"), "utf8"));
     const sample = parse(await fs.readFile(repoPath("tests", "fixtures", "sample-instance-config.yaml"), "utf8"));
     expect(keyTree(written)).toEqual(keyTree(sample));
   });
@@ -107,11 +107,11 @@ describe("init-instance", () => {
     const { root, github } = await setup();
     const badName = await runScript(
       SCRIPT,
-      ["--name", "Medusa", "--fork-url", "https://github.com/example/widgets", "--upstream-url", "https://github.com/upstream/widgets"],
+      ["--name", "Acme", "--fork-url", "https://github.com/example/widgets", "--upstream-url", "https://github.com/upstream/widgets"],
       { root, githubBase: github.base },
     );
     expect(badName.code).not.toBe(0);
-    await expect(fs.access(path.join(root, "instances", "Medusa"))).rejects.toThrow();
+    await expect(fs.access(path.join(root, "instances", "Acme"))).rejects.toThrow();
 
     const missing = await runScript(SCRIPT, ["--name", "widgets", "--fork-url", "https://github.com/example/widgets"], {
       root,

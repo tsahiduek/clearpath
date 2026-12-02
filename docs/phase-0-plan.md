@@ -10,18 +10,18 @@
 
 | Topic | Decision |
 |-------|----------|
-| Platform repo | New **public** repo `https://github.com/tsahiduek/clearpath`, **MIT**. Local checkout `~/dev/clearpath`. **Not** inside the Medusa tree. |
-| Demo instance | The instance is the ClearPath folder `instances/medusa/`. It holds Medusa-specific config, memory, rules, and tasks. Its config points at the external app repo `https://github.com/tsahiduek/medusa` (the repo ClearPath changes) and records `https://github.com/medusajs/medusa` as upstream reference only. No ClearPath data lives in the Medusa repo. **No tokens.** |
-| Naming | Drop the word **slug**. Instance folder = **project name**. Task folder = `<uuid>-<short-title>`. Branch = `clearpath/medusa/<short-title>` on the **fork**. |
+| Platform repo | New **public** repo `https://github.com/tsahiduek/clearpath`, **MIT**. Local checkout `~/dev/clearpath`. **Not** inside the target app repo. |
+| Instance | The instance is the ClearPath folder `instances/<project>/`. It holds that project's config, memory, rules, and tasks. Its config points at the external target app repo `<target-repo-url>` (the repo ClearPath changes) and records `<upstream-repo-url>` as upstream reference only. No ClearPath data lives in the target repo. **No tokens.** |
+| Naming | Drop the word **slug**. Instance folder = **project name**. Task folder = `<uuid>-<short-title>`. Branch = `clearpath/<project>/<short-title>` on the writable target. |
 | Stage prompts | **No `/prompts`**. Stage instructions live at `agents/<stage>/prompt.md`. An instance may override that file. |
 | Approval timeout | **Actionable, not silent.** On expiry: post **one** comment naming the blocked decision, who must answer, and the two choices; set task status `blocked`; **stop**. Do **not** discard folder, branch, or draft PR. A human reply clears `blocked` and **restarts the stage**. No silent retry. |
 | Instance init | A **person** runs it **once** per target repo. |
 | Task init | **Not** a person and **not** a poller. Phase 0b: **one hosted agent run per GitHub issue event**, handling only that issue. Task create is **idempotent** on the GitHub **issue number** recorded in `status.yaml`. A duplicate event finds the record and exits. |
 | ADR-0001 | Standalone template so teams have autonomy and each instance can fit a different monorepo. **No** platform-wide managed configuration. |
 | ADR-0002 | Per-instance and per-task templates in the repo, **overridable** so teams own layout. Tradeoff: a platform group cannot force one structure on every project. |
-| ADR-0003 | Instance data lives in the ClearPath repo under `instances/<project>/`, not inside the target app repo. Putting it in each app repo is a one-way door (a platform team would later have to harvest every team’s copy). Keeping it here lets one app later detach by copying its instance folder into a repo that team owns. GitHub cannot grant write on one folder, so CODEOWNERS can require the app owners to review `instances/<project>/`, while real isolation is that later exception. No ClearPath config lives in the target repo. Demo target remains `https://github.com/tsahiduek/medusa`. Demo instance folder is `instances/medusa/`. |
+| ADR-0003 | Instance data lives in the ClearPath repo under `instances/<project>/`, not inside the target app repo. Putting it in each app repo is a one-way door (a platform team would later have to harvest every team’s copy). Keeping it here lets one app later detach by copying its instance folder into a repo that team owns. GitHub cannot grant write on one folder, so CODEOWNERS can require the app owners to review `instances/<project>/`, while real isolation is that later exception. No ClearPath config lives in the target repo. The target app repo is `<target-repo-url>`. The instance folder is `instances/<project>/`. |
 | Tooling | **Node ESM + npm + Vitest** (locked). |
-| Auth | Phase 0 writes **URLs only**. Later push/PR **only** to `tsahiduek/medusa`. Credentials in **GitHub Actions** or **Cursor secrets**. Token type deferred to a **later ADR** — not fully specified here. |
+| Auth | Phase 0 writes **URLs only**. Later push/PR **only** to the writable target `<target-repo-url>`. Credentials in **GitHub Actions** or **Cursor secrets**. Token type deferred to a **later ADR** — not fully specified here. |
 
 ---
 
@@ -31,7 +31,7 @@ ClearPath is a **delivery system template** (not a CI pipeline). It turns a GitH
 
 - Agents produce detailed deliverables, request human approval with full context, and continue only after explicit approval (or after a human reply clears a blocked timeout).
 - The **platform template** lives in **`tsahiduek/clearpath`** (greenfield, public, MIT).
-- An **instance** is a folder under `/instances/<project>/` inside the ClearPath repo (demo: `instances/medusa/`). That folder holds all instance-specific data and points at an external target monorepo.
+- An **instance** is a folder under `/instances/<project>/` inside the ClearPath repo. That folder holds all instance-specific data and points at an external target app repo, `<target-repo-url>`.
 - The target repo is the app ClearPath works on. It is not itself an instance, it is never nested inside ClearPath, and it does not store ClearPath configuration.
 - Every task gets a **UUID**, folder `/instances/<project>/tasks/<uuid>-<short-title>/`, and its own **branch** on the writable fork.
 - Stages: **Triage → Design → Implement → Review/Release**, each with a human approval loop.
@@ -77,7 +77,7 @@ ClearPath is a **delivery system template** (not a CI pipeline). It turns a GitH
 │       └── schema.mjs
 ├── instances/
 │   ├── README.md
-│   └── .gitkeep                    # real instances created by people (e.g. medusa/)
+│   └── .gitkeep                    # real instances created by people under instances/<project>/
 ├── docs/
 │   ├── architecture.md
 │   ├── instance-config.md
@@ -128,7 +128,7 @@ ClearPath is a **delivery system template** (not a CI pipeline). It turns a GitH
 
 **There is no `/prompts` directory.** Stage instructions live under `/agents`. Shared rules belong in agent `prompt.md` files or docs, not a separate prompts tree.
 
-**Explicit non-goals for Phase 0:** no agent runtime beyond init scripts, no GitHub App, no Medusa checkout inside ClearPath, no tokens in the repo.
+**Explicit non-goals for Phase 0:** no agent runtime beyond init scripts, no GitHub App, no target checkout inside ClearPath, no tokens in the repo.
 
 ---
 
@@ -137,7 +137,7 @@ ClearPath is a **delivery system template** (not a CI pipeline). It turns a GitH
 ### 3.1 Layout after person runs `init-instance`
 
 ```text
-instances/medusa/                   # project name = folder name
+instances/<project>/                # project name = folder name
 ├── config.yaml                     # fork + upstream URLs (see §5)
 ├── memory/
 │   ├── README.md
@@ -152,7 +152,7 @@ instances/medusa/                   # project name = folder name
     └── <uuid>-<short-title>/
 ```
 
-Demo project name: **`medusa`** → folder `instances/medusa/`.
+The project name is the folder name: `instances/<project>/`.
 
 ### 3.2 Task folder layout
 
@@ -174,15 +174,15 @@ Path: `/instances/<project>/tasks/<uuid>-<short-title>/`
 
 ```yaml
 uuid: "550e8400-e29b-41d4-a716-446655440000"
-project: "medusa"
+project: "<project>"
 short_title: "add-cart-validation"
 folder: "550e8400-e29b-41d4-a716-446655440000-add-cart-validation"
 stage: "triage"                 # triage | design | implement | review | done | blocked
 approval: "pending"             # pending | approved | changes_requested
 # When stage is blocked (timeout), approval stays as last known; stage=blocked is the gate
 issue_number: 123               # idempotency key for task create
-issue_url: "https://github.com/tsahiduek/medusa/issues/123"
-branch: null                    # set in Design: clearpath/medusa/<short-title>
+issue_url: "<target-repo-url>/issues/123"
+branch: null                    # set in Design: clearpath/<project>/<short-title>
 draft_pr_url: null
 blocked:
   reason: null                  # filled on timeout
@@ -205,18 +205,18 @@ updated_at: "2026-11-29T21:00:00Z"
 clearpath/<project>/<short-title>
 ```
 
-**Demo example:** `clearpath/medusa/add-cart-validation`
+**Example:** `clearpath/<project>/<short-title>`
 
 | Segment | Rule |
 |---------|------|
 | `clearpath` | Fixed prefix |
-| `<project>` | Instance folder / project name (e.g. `medusa`) |
+| `<project>` | Instance folder / project name |
 | `<short-title>` | Same kebab-case segment as in the task folder |
 
 **Rules:**
 
-- Branch is created on **`tsahiduek/medusa`** (the fork) during **Design**, not Triage.
-- Never push to upstream `medusajs/medusa` from ClearPath agents.
+- Branch is created on the writable target `<target-repo-url>` during **Design**, not Triage.
+- Never push to the upstream repository from ClearPath agents.
 - One branch per task; draft PR opened on that branch; design lives in PR body / `design.md`.
 
 ---
@@ -224,18 +224,18 @@ clearpath/<project>/<short-title>
 ## 5. Instance config schema (`config.yaml`)
 
 ```yaml
-# instances/medusa/config.yaml
+# instances/<project>/config.yaml
 schema_version: 1
 
 project:
-  name: "medusa"                          # folder name; immutable after create
-  display_name: "Medusa Commerce"
+  name: "<project>"                       # folder name; immutable after create
+  display_name: "<display name>"
 
 target:
-  # Writable fork — all agent pushes and PRs go here
-  fork_url: "https://github.com/tsahiduek/medusa"
+  # Writable target — all agent pushes and PRs go here
+  fork_url: "<target-repo-url>"
   # Upstream reference only — never push here from ClearPath
-  upstream_url: "https://github.com/medusajs/medusa"
+  upstream_url: "<upstream-repo-url>"
   default_branch: "main"                  # written by init from the target repo’s GitHub default (any name)
   # Optional local checkout for local runs; never required for hosted; never a secret
   local_path: null
@@ -247,8 +247,8 @@ github:
   approval_timeout_hours: 72              # on expiry → blocked path (§11), not silent retry
 
 paths:
-  instance_root: "instances/medusa"
-  tasks_root: "instances/medusa/tasks"
+  instance_root: "instances/<project>"
+  tasks_root: "instances/<project>/tasks"
 
 memory:
   project_file: "memory/project.md"
@@ -256,14 +256,14 @@ memory:
 
 agents:
   # Defaults under platform agents/<stage>/prompt.md;
-  # instance may override via instances/medusa/agents/<stage>/prompt.md
+  # instance may override via instances/<project>/agents/<stage>/prompt.md
   triage: "agents/triage"
   design: "agents/design"
   implement: "agents/implement"
   review: "agents/review"
 ```
 
-**Phase 0 auth rule:** config stores **URLs only**. No PATs, no app secrets, no `.env` committed. Later phases use GitHub Actions or Cursor secrets for push/PR to `tsahiduek/medusa` only; exact credential type is a **later ADR**.
+**Phase 0 auth rule:** config stores **URLs only**. No PATs, no app secrets, no `.env` committed. Later phases use GitHub Actions or Cursor secrets for push/PR to the writable target `<target-repo-url>` only; exact credential type is a **later ADR**.
 
 **Validation (Phase 0):**
 
@@ -278,22 +278,22 @@ agents:
 
 ### 6.1 Instance init — person, once per target
 
-A human runs this **once** when onboarding a target repo (demo: Medusa fork).
+A human runs this **once** when onboarding a target repo.
 
 ```bash
 node scripts/init-instance.mjs \
-  --name medusa \
-  --fork-url https://github.com/tsahiduek/medusa \
-  --upstream-url https://github.com/medusajs/medusa \
-  --display-name "Medusa Commerce" \
+  --name <project> \
+  --fork-url <target-repo-url> \
+  --upstream-url <upstream-repo-url> \
+  --display-name "<display name>" \
   [--local-path /path/to/checkout]
 ```
 
 **Behavior:**
 
 1. Validate args against schema.
-2. Read the target repo URL from the args/config and ask GitHub for that repository’s **default branch** (`main`, `develop`, or any other name). Do **not** hardcode a branch name, and do **not** special-case forks—Medusa is only the demo instance.
-3. Copy `templates/instance/` → `instances/medusa/`.
+2. Read the target repo URL from the args/config and ask GitHub for that repository’s **default branch** (`main`, `develop`, or any other name). Do **not** hardcode a branch name, and do **not** special-case any repository.
+3. Copy `templates/instance/` → `instances/<project>/`.
 4. Write `config.yaml` with both URLs and the discovered `default_branch` (no secrets).
 5. Ensure `memory/`, `rules/`, `agents/`, `tasks/` exist.
 6. Print next steps for hosted agent wiring.
@@ -306,15 +306,15 @@ Within the run (logic owned by later phases; Phase 0 scripts support it):
 
 ```bash
 node scripts/init-task.mjs \
-  --project medusa \
+  --project <project> \
   --issue-number 123 \
-  --issue-url https://github.com/tsahiduek/medusa/issues/123 \
+  --issue-url <target-repo-url>/issues/123 \
   --short-title add-cart-validation
 ```
 
 **Behavior:**
 
-1. Require existing instance `instances/medusa/`.
+1. Require existing instance `instances/<project>/`.
 2. Scan `tasks/*/status.yaml` for matching `issue_number`.
 3. If found → **exit 0** (idempotent; duplicate event).
 4. Else generate UUID, create `tasks/<uuid>-<short-title>/` from `templates/task/` (or instance override of that template if present).
@@ -359,7 +359,7 @@ Documented in `docs/instance-config.md` for debugging only. Supported paths: per
 
 ### 8.1 `init-instance.test.js`
 
-1. Creates `instances/medusa/` with `config.yaml`, `memory/`, `rules/`, `agents/`, `tasks/`.
+1. Creates `instances/<project>/` with `config.yaml`, `memory/`, `rules/`, `agents/`, `tasks/`.
 2. `config.yaml` contains `fork_url`, `upstream_url`, `project.name`, `default_branch`.
 3. Rejects invalid project name / missing URLs.
 4. Fails if instance already exists.
@@ -367,7 +367,7 @@ Documented in `docs/instance-config.md` for debugging only. Supported paths: per
 
 ### 8.2 `init-task.test.js`
 
-1. Creates `instances/medusa/tasks/<uuid>-<short-title>/` with required files.
+1. Creates `instances/<project>/tasks/<uuid>-<short-title>/` with required files.
 2. `status.yaml` has `stage: triage`, `approval: pending`, matching `uuid`, `project`, `issue_number`, `short_title`.
 3. Second call with the same `issue_number` is idempotent (no second folder; exit 0).
 4. Fails if instance missing.
@@ -418,7 +418,7 @@ Positive, negative, and follow-on effects.
 1. ClearPath is a **standalone template repo** (`tsahiduek/clearpath`).
 2. Each instance is a folder under `/instances/<project>/` that teams own.
 3. There is **no** platform-wide managed configuration that every instance must inherit beyond the template defaults they copy once.
-4. Targets are external (demo: fork + upstream URLs in config). Agents resolve ClearPath (artifacts) and the fork (code) as two roots.
+4. Targets are external (`<target-repo-url>` and `<upstream-repo-url>` in config). Agents resolve ClearPath (artifacts) and the writable target (code) as two roots.
 
 **Consequences:**
 
@@ -460,7 +460,7 @@ Positive, negative, and follow-on effects.
 
 1. ClearPath instance data lives under `/instances/<project>/` in the ClearPath repo. It does not live inside the target app repo.
 2. No ClearPath config lives in the target repo.
-3. The demo target remains `https://github.com/tsahiduek/medusa`. The demo instance folder is `instances/medusa/`.
+3. The target app repo is `<target-repo-url>`. The instance folder is `instances/<project>/`. No ClearPath config lives in the target repo.
 
 **Consequences:**
 
@@ -469,19 +469,19 @@ Positive, negative, and follow-on effects.
 
 ### 9.5 Later ADR (not Phase 0)
 
-**Auth / credentials for push and PR** to `tsahiduek/medusa` only — store secrets in GitHub Actions or Cursor secrets; choose token/app type later. Phase 0 does not specify the token type.
+**Auth / credentials for push and PR** to the writable target `<target-repo-url>` only — store secrets in GitHub Actions or Cursor secrets; choose token/app type later. Phase 0 does not specify the token type.
 
 ---
 
 ## 10. Phase 0b — Hosted agents and issue events
 
 1. **Primary workspace** = ClearPath (`tsahiduek/clearpath`), local or hosted.
-2. Instance is identified by **project name** / folder (`medusa` → `instances/medusa/`).
+2. Instance is identified by **project name** / folder (`instances/<project>/`). It points at `<target-repo-url>`.
 3. **Trigger model:** one hosted agent run **per GitHub issue event** for the fork. That run handles **only that issue**.
 4. On start, the run calls task init (idempotent on `issue_number`). Duplicate events find the existing task and exit.
-5. Agent reads `instances/medusa/config.yaml` for `fork_url` / `upstream_url`. Clone/attach the **fork** as a second checkout (never nested under `instances/`). Upstream URL is reference only.
-6. Artifacts write to `instances/medusa/tasks/<uuid>-<short-title>/`.
-7. Stage instructions: `instances/medusa/agents/<stage>/prompt.md` if present, else `agents/<stage>/prompt.md`.
+5. Agent reads `instances/<project>/config.yaml` for `fork_url` / `upstream_url`. Clone/attach the writable target as a second checkout (never nested under `instances/`). Upstream URL is reference only.
+6. Artifacts write to `instances/<project>/tasks/<uuid>-<short-title>/`.
+7. Stage instructions: `instances/<project>/agents/<stage>/prompt.md` if present, else `agents/<stage>/prompt.md`.
 8. Document in `docs/hosted-agents.md`. Phase 0b for scaffolding is **docs + init-task idempotency**; full GitHub event wiring can land when agents exist, but the plan locks the model now.
 
 ---
@@ -512,7 +512,7 @@ Phase 0 creates the **fields and docs** for this behavior; agents enforce it fro
 6. Vitest tests (§8); make them pass.
 7. Docs: architecture, instance-config (both URLs, no tokens), hosted-agents (issue-event model + timeout).
 8. GitHub Actions `test.yml` on the ClearPath repo.
-9. Optionally run person `init-instance` for `medusa` with fork + upstream URLs (still no clone required for Phase 0 tests).
+9. Optionally run person `init-instance` for one target with its writable and upstream URLs (still no clone required for Phase 0 tests). Do not commit a filled instance folder.
 
 **Expected end state:** template structure exists; person can init an instance; issue-event-oriented task init is idempotent; tests pass; ADR-0001, ADR-0002, and ADR-0003 committed.
 
@@ -521,9 +521,9 @@ Phase 0 creates the **fields and docs** for this behavior; agents enforce it fro
 ## 13. Out of scope (this approval)
 
 - Full Triage/Design/Implement/Review agent behavior beyond `prompt.md` placeholders
-- Cloning or vendoring Medusa into ClearPath
+- Cloning or vendoring the target app into ClearPath
 - Specifying GitHub token / App credential type (later ADR)
-- Pushing to `medusajs/medusa` upstream
+- Pushing to the upstream repository
 - GitHub App / webhook implementation details beyond the one-run-per-issue-event model
 - Personal Grok Bot overlay (Phase 5)
 - Merging without human final approval
@@ -534,8 +534,8 @@ Phase 0 creates the **fields and docs** for this behavior; agents enforce it fro
 
 Most items from the prior plan are **locked** in §0. Remaining non-blocking confirmations (scaffold can proceed with defaults):
 
-1. **Target repo default branch** — Resolved at init for **any** repository: the script reads the target repo URL from instance config and asks GitHub for that repo’s default branch. No hardcoded branch; fork vs non-fork does not matter (Medusa is demo-only).
-2. **Short-title collision** — If two issues produce the same `<short-title>`, UUID in the folder name already disambiguates; branch `clearpath/medusa/<short-title>` could collide — prefer appending a short UUID suffix on conflict? Default proposal: **append `-<first8 of uuid>` only when the branch already exists**.
+1. **Target repo default branch** — Resolved at init for **any** repository: the script reads the target repo URL from instance config and asks GitHub for that repo’s default branch. No hardcoded branch; fork vs non-fork does not matter. No repository is special-cased.
+2. **Short-title collision** — If two issues produce the same `<short-title>`, UUID in the folder name already disambiguates; branch `clearpath/<project>/<short-title>` could collide — prefer appending a short UUID suffix on conflict? Default proposal: **append `-<first8 of uuid>` only when the branch already exists**.
 
 ---
 

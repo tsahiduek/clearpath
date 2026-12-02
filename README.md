@@ -6,18 +6,13 @@ The template lives here (`https://github.com/tsahiduek/clearpath`, MIT). A targe
 
 Local checkout this template expects: `~/dev/clearpath`.
 
-## Demo instance
+## Instance
 
-Optional. The instance is the folder `instances/medusa/` inside this repo. Nothing in that folder is committed yet.
+The instance is the folder `instances/<project>/` inside this repo. It points at an external target app repo, `<target-repo-url>`. ClearPath does not ship a built-in target, and nothing under `instances/` is committed until a person inits one.
 
-The Medusa URLs are only the external app repository that folder points at. They are not the instance.
+For example, a Medusa app would use `instances/medusa/` and `https://github.com/tsahiduek/medusa`.
 
-| Role | URL |
-|------|-----|
-| Writable repository | https://github.com/tsahiduek/medusa |
-| Upstream (reference only) | https://github.com/medusajs/medusa |
-
-Those URLs are the demo target, not a special case in the code. Init asks GitHub for the default branch of whatever writable repository you pass.
+Init asks GitHub for the default branch of whatever writable repository you pass. Any GitHub repository works the same way.
 
 ## Layout
 
@@ -38,15 +33,15 @@ There is no `/prompts` directory.
 npm install
 
 npm run init:instance -- \
-  --name medusa \
-  --fork-url https://github.com/tsahiduek/medusa \
-  --upstream-url https://github.com/medusajs/medusa \
-  --display-name "Medusa Commerce"
+  --name <project> \
+  --fork-url <target-repo-url> \
+  --upstream-url <upstream-repo-url> \
+  --display-name "<display name>"
 
 npm run init:task -- \
-  --project medusa \
+  --project <project> \
   --issue-number 123 \
-  --issue-url https://github.com/tsahiduek/medusa/issues/123 \
+  --issue-url <target-repo-url>/issues/123 \
   --short-title add-cart-validation
 ```
 

@@ -12,10 +12,10 @@ Putting ClearPath instance data inside each target app repository is a one-way d
 
 ClearPath instance data lives in the ClearPath repository under `instances/<project>/`. It does not live inside the target app repository.
 
-No ClearPath config lives in the target repo. The demo target remains `https://github.com/tsahiduek/medusa`. The demo instance folder is `instances/medusa/`.
+No ClearPath config lives in the target repo. The target app repo is `<target-repo-url>`. The instance folder is `instances/<project>/`.
 
 ## Consequences
 
 - One app can later detach by copying `instances/<project>/` into a repository that team owns.
 - GitHub cannot grant write access on a single folder. CODEOWNERS can require the app owners to review `instances/<project>/`. Real isolation is that later exception, not a per-folder permission.
-- The target repository holds no ClearPath configuration. `instances/medusa/` is the demo instance inside this repo. `https://github.com/tsahiduek/medusa` is only the external app that folder points at.
+- The target repository holds no ClearPath configuration. It stays an external app at `<target-repo-url>`.

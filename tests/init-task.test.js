@@ -24,13 +24,13 @@ describe("init-task", () => {
       "init-instance.mjs",
       [
         "--name",
-        "medusa",
+        "acme",
         "--fork-url",
-        "https://github.com/tsahiduek/medusa",
+        "https://github.com/example/acme",
         "--upstream-url",
-        "https://github.com/medusajs/medusa",
+        "https://github.com/upstream/acme",
         "--display-name",
-        "Medusa Commerce",
+        "Acme Catalog",
       ],
       { root, githubBase: github.base },
     );
@@ -41,11 +41,11 @@ describe("init-task", () => {
   function taskArgs(overrides = {}) {
     return [
       "--project",
-      overrides.project ?? "medusa",
+      overrides.project ?? "acme",
       "--issue-number",
       String(overrides.issueNumber ?? 123),
       "--issue-url",
-      overrides.issueUrl ?? "https://github.com/tsahiduek/medusa/issues/123",
+      overrides.issueUrl ?? "https://github.com/example/acme/issues/123",
       "--short-title",
       overrides.shortTitle ?? "add-cart-validation",
     ];
@@ -56,11 +56,11 @@ describe("init-task", () => {
     const result = await runScript("init-task.mjs", taskArgs(), { root });
     expect(result.code, result.stderr).toBe(0);
 
-    const dirs = await listTaskDirs(root, "medusa");
+    const dirs = await listTaskDirs(root, "acme");
     expect(dirs).toHaveLength(1);
     expect(dirs[0]).toMatch(/^[0-9a-f-]{36}-add-cart-validation$/);
 
-    const taskDir = path.join(root, "instances", "medusa", "tasks", dirs[0]);
+    const taskDir = path.join(root, "instances", "acme", "tasks", dirs[0]);
     for (const rel of ["status.yaml", "triage.md", "design.md", "implement.md", "review.md", "approvals/.gitkeep", "artifacts/.gitkeep"]) {
       await fs.access(path.join(taskDir, rel));
     }
@@ -69,11 +69,11 @@ describe("init-task", () => {
     expect(status.stage).toBe("triage");
     expect(status.approval).toBe("pending");
     expect(status.uuid).toBe(dirs[0].slice(0, 36));
-    expect(status.project).toBe("medusa");
+    expect(status.project).toBe("acme");
     expect(status.issue_number).toBe(123);
     expect(status.short_title).toBe("add-cart-validation");
     expect(status.folder).toBe(dirs[0]);
-    expect(status.issue_url).toBe("https://github.com/tsahiduek/medusa/issues/123");
+    expect(status.issue_url).toBe("https://github.com/example/acme/issues/123");
     expect(status.branch).toBeNull();
     expect(status.draft_pr_url).toBeNull();
     expect(status.blocked.reason).toBeNull();
@@ -88,17 +88,17 @@ describe("init-task", () => {
     const root = await instanceRoot();
     const first = await runScript("init-task.mjs", taskArgs(), { root });
     expect(first.code, first.stderr).toBe(0);
-    const [original] = await listTaskDirs(root, "medusa");
-    const before = await fs.readFile(path.join(root, "instances", "medusa", "tasks", original, "status.yaml"), "utf8");
+    const [original] = await listTaskDirs(root, "acme");
+    const before = await fs.readFile(path.join(root, "instances", "acme", "tasks", original, "status.yaml"), "utf8");
 
     const second = await runScript(
       "init-task.mjs",
-      taskArgs({ shortTitle: "a-different-title", issueUrl: "https://github.com/tsahiduek/medusa/issues/123" }),
+      taskArgs({ shortTitle: "a-different-title", issueUrl: "https://github.com/example/acme/issues/123" }),
       { root },
     );
     expect(second.code, second.stderr).toBe(0);
-    expect(await listTaskDirs(root, "medusa")).toEqual([original]);
-    const after = await fs.readFile(path.join(root, "instances", "medusa", "tasks", original, "status.yaml"), "utf8");
+    expect(await listTaskDirs(root, "acme")).toEqual([original]);
+    const after = await fs.readFile(path.join(root, "instances", "acme", "tasks", original, "status.yaml"), "utf8");
     expect(after).toBe(before);
     expect(second.stdout).toMatch(/exist/i);
   });
@@ -106,8 +106,8 @@ describe("init-task", () => {
   it("creates a separate folder for a different issue number", async () => {
     const root = await instanceRoot();
     expect((await runScript("init-task.mjs", taskArgs({ issueNumber: 1, shortTitle: "first-issue" }), { root })).code).toBe(0);
-    expect((await runScript("init-task.mjs", taskArgs({ issueNumber: 2, issueUrl: "https://github.com/tsahiduek/medusa/issues/2", shortTitle: "second-issue" }), { root })).code).toBe(0);
-    const dirs = await listTaskDirs(root, "medusa");
+    expect((await runScript("init-task.mjs", taskArgs({ issueNumber: 2, issueUrl: "https://github.com/example/acme/issues/2", shortTitle: "second-issue" }), { root })).code).toBe(0);
+    const dirs = await listTaskDirs(root, "acme");
     expect(dirs).toHaveLength(2);
     expect(dirs.some((name) => name.endsWith("-first-issue"))).toBe(true);
     expect(dirs.some((name) => name.endsWith("-second-issue"))).toBe(true);
@@ -119,19 +119,19 @@ describe("init-task", () => {
     const result = await runScript("init-task.mjs", taskArgs(), { root });
     expect(result.code).not.toBe(0);
     expect(result.stderr).toMatch(/instance/i);
-    expect(await listTaskDirs(root, "medusa")).toEqual([]);
+    expect(await listTaskDirs(root, "acme")).toEqual([]);
   });
 
   it("rejects a short title that is not kebab-case within 40 characters", async () => {
     const root = await instanceRoot();
     const result = await runScript("init-task.mjs", taskArgs({ shortTitle: "Add Cart Validation" }), { root });
     expect(result.code).not.toBe(0);
-    expect(await listTaskDirs(root, "medusa")).toEqual([]);
+    expect(await listTaskDirs(root, "acme")).toEqual([]);
   });
 
   it("copies an instance task template override when one is present", async () => {
     const root = await instanceRoot();
-    const override = path.join(root, "instances", "medusa", "templates", "task");
+    const override = path.join(root, "instances", "acme", "templates", "task");
     await fs.mkdir(path.join(override, "approvals"), { recursive: true });
     await fs.mkdir(path.join(override, "artifacts"), { recursive: true });
     await fs.writeFile(path.join(override, "approvals", ".gitkeep"), "");
@@ -143,10 +143,10 @@ describe("init-task", () => {
 
     const result = await runScript("init-task.mjs", taskArgs(), { root });
     expect(result.code, result.stderr).toBe(0);
-    const [folder] = await listTaskDirs(root, "medusa");
-    const marker = await fs.readFile(path.join(root, "instances", "medusa", "tasks", folder, "from-instance-override.md"), "utf8");
+    const [folder] = await listTaskDirs(root, "acme");
+    const marker = await fs.readFile(path.join(root, "instances", "acme", "tasks", folder, "from-instance-override.md"), "utf8");
     expect(marker).toBe("override\n");
-    const triage = await fs.readFile(path.join(root, "instances", "medusa", "tasks", folder, "triage.md"), "utf8");
+    const triage = await fs.readFile(path.join(root, "instances", "acme", "tasks", folder, "triage.md"), "utf8");
     expect(triage).toMatch(/override/);
   });
 });

@@ -1,13 +1,13 @@
-# Shape written by init-instance. Values here are the Medusa demo; tests compare keys.
+# Shape written by init-instance. Tests compare keys, not these placeholder values.
 schema_version: 1
 
 project:
-  name: medusa
-  display_name: Medusa Commerce
+  name: acme
+  display_name: Acme Catalog
 
 target:
-  fork_url: https://github.com/tsahiduek/medusa
-  upstream_url: https://github.com/medusajs/medusa
+  fork_url: https://github.com/example/acme
+  upstream_url: https://github.com/upstream/acme
   default_branch: main
   local_path: null
 
@@ -18,8 +18,8 @@ github:
   approval_timeout_hours: 72
 
 paths:
-  instance_root: instances/medusa
-  tasks_root: instances/medusa/tasks
+  instance_root: instances/acme
+  tasks_root: instances/acme/tasks
 
 memory:
   project_file: memory/project.md

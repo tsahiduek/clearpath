@@ -5,7 +5,7 @@ Phase 0b locks the operating model. This repository ships the docs and idempoten
 ## Model
 
 1. The primary workspace is ClearPath (`tsahiduek/clearpath`), local or hosted.
-2. The instance is the project folder (`medusa` means `instances/medusa/`).
+2. The instance is the folder `instances/<project>/`. It points at the external target app repo `<target-repo-url>`.
 3. **One hosted agent run per GitHub issue event** on the writable repository. That run handles only that issue.
 4. On start, the run calls task init. Task init is idempotent on the issue number stored in `status.yaml`. A duplicate event finds the task and exits 0.
 5. The run reads `instances/<project>/config.yaml` for `target.fork_url` and `target.upstream_url`. It may clone or attach the **writable** repository as a second checkout. That checkout is never nested under `instances/`. The upstream URL is reference only. Do not push there.
