@@ -2,30 +2,32 @@
 
 ClearPath is a delivery-system template. It turns a GitHub issue into a merge-ready pull request and pulls a person in only when a decision matters. It is not a CI pipeline.
 
-The template lives here (`https://github.com/tsahiduek/clearpath`, MIT). A target product repository stays outside this repo. Each target is an instance under `instances/<project>/`.
+The template lives here (`https://github.com/tsahiduek/clearpath`, MIT). A target product repository stays outside this repo. Each instance is a folder under `instances/<project>/` that points at that external repository.
 
 Local checkout this template expects: `~/dev/clearpath`.
 
 ## Demo instance
 
-Optional. Nothing under `instances/medusa/` is committed.
+Optional. The instance is the folder `instances/medusa/` inside this repo. Nothing in that folder is committed yet.
+
+The Medusa URLs are only the external app repository that folder points at. They are not the instance.
 
 | Role | URL |
 |------|-----|
 | Writable repository | https://github.com/tsahiduek/medusa |
 | Upstream (reference only) | https://github.com/medusajs/medusa |
 
-Those URLs are the demo, not a special case in the code. Init asks GitHub for the default branch of whatever writable repository you pass.
+Those URLs are the demo target, not a special case in the code. Init asks GitHub for the default branch of whatever writable repository you pass.
 
 ## Layout
 
 ```text
-adrs/         ADR-0001 autonomy, ADR-0002 overridable templates
+adrs/         ADR-0001 autonomy, ADR-0002 overridable templates, ADR-0003 instance data stays here
 agents/       stage instructions at agents/<stage>/prompt.md
 scripts/      init-instance.mjs, init-task.mjs
 instances/    target-specific data, created by a person
 templates/    copied at init; teams may override after copy
-docs/         architecture, instance config, hosted agents, phase map
+docs/         architecture, instance config, hosted agents, phase map, phase 0 plan
 ```
 
 There is no `/prompts` directory.
@@ -66,8 +68,9 @@ Node.js 20 or newer. Tests use a temporary root and a stand-in for the GitHub AP
 
 - [ADR-0001](adrs/ADR-0001-standalone-template-autonomy.md) — standalone template, no platform-wide managed configuration
 - [ADR-0002](adrs/ADR-0002-overridable-instance-task-templates.md) — teams can override instance and task templates
+- [ADR-0003](adrs/ADR-0003-instance-data-stays-in-clearpath.md) — instance data lives in this repo under `instances/<project>/`, not in the target app repo
 
-Docs: [architecture](docs/architecture.md), [instance config](docs/instance-config.md), [hosted agents](docs/hosted-agents.md), [phase map](docs/phase-map.md).
+Docs: [architecture](docs/architecture.md), [instance config](docs/instance-config.md), [hosted agents](docs/hosted-agents.md), [phase map](docs/phase-map.md), [phase 0 plan](docs/phase-0-plan.md).
 
 ## License
 

@@ -27,7 +27,7 @@ tests/          Vitest
 
 There is no `/prompts` directory. An instance replaces a stage by adding `instances/<project>/agents/<stage>/prompt.md`. That file wins over `agents/<stage>/prompt.md`.
 
-Significant platform decisions are ADRs under `/adrs`. Instance notes stay in `instances/<project>/memory/decisions.md`. See ADR-0001 and ADR-0002.
+Significant platform decisions are ADRs under `/adrs`. Instance notes stay in `instances/<project>/memory/decisions.md`. See ADR-0001, ADR-0002, and ADR-0003. Instance data stays in this repository under `instances/<project>/`, not in the target app repo.
 
 ## Stages
 

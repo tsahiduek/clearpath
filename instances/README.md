@@ -21,6 +21,6 @@ Do not commit a filled `instances/medusa/` tree. When someone wants the demo, th
 | Writable repository (pushes and pull requests) | https://github.com/tsahiduek/medusa |
 | Upstream (reference only; never push here) | https://github.com/medusajs/medusa |
 
-ClearPath does not special-case those URLs. Any GitHub repository can be an instance. Medusa is only the example.
+ClearPath does not special-case those URLs. Any GitHub repository can be the external app an instance points at. The instance itself is the folder in this repo. Medusa is only the example.
 
 The target checkout stays outside this repository. Never clone it under `instances/`.
