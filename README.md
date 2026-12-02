@@ -4,6 +4,8 @@ ClearPath is a delivery-system template. It turns a GitHub issue into a merge-re
 
 The template lives here (`https://github.com/tsahiduek/clearpath`, MIT). A target product repository stays outside this repo. Each instance is a folder under `instances/<project>/` that points at that external repository.
 
+The full system, phases 0 through 5, is in the [system plan](docs/system-plan.md). Phase 0 is done on main.
+
 Local checkout this template expects: `~/dev/clearpath`.
 
 ## Instance
@@ -22,7 +24,7 @@ agents/       stage instructions at agents/<stage>/prompt.md
 scripts/      init-instance.mjs, init-task.mjs
 instances/    target-specific data, created by a person
 templates/    copied at init; teams may override after copy
-docs/         architecture, instance config, hosted agents, phase map, phase 0 plan
+docs/         system plan, architecture, instance config, hosted agents, phase map, phase 0 plan
 ```
 
 There is no `/prompts` directory.
@@ -65,7 +67,7 @@ Node.js 20 or newer. Tests use a temporary root and a stand-in for the GitHub AP
 - [ADR-0002](adrs/ADR-0002-overridable-instance-task-templates.md) — teams can override instance and task templates
 - [ADR-0003](adrs/ADR-0003-instance-data-stays-in-clearpath.md) — instance data lives in this repo under `instances/<project>/`, not in the target app repo
 
-Docs: [architecture](docs/architecture.md), [instance config](docs/instance-config.md), [hosted agents](docs/hosted-agents.md), [phase map](docs/phase-map.md), [phase 0 plan](docs/phase-0-plan.md).
+Docs: [system plan](docs/system-plan.md), [architecture](docs/architecture.md), [instance config](docs/instance-config.md), [hosted agents](docs/hosted-agents.md), [phase map](docs/phase-map.md), [phase 0 plan](docs/phase-0-plan.md).
 
 ## License
 
