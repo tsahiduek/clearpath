@@ -195,12 +195,12 @@ agents/           triage, design, implement, review — prompt.md per stage
 scripts/          init-instance.mjs, init-task.mjs, branch naming
 instances/        empty until a person inits a project
 templates/        instance and task trees
-docs/             this plan, the Phase 0 plan, architecture, config, hosted agents
+docs/             this plan, the Phase 0 plan, the proposed Phase 1 plan, architecture, config, hosted agents
 tests/            Vitest for init, branch names, and prompt paths
 .github/workflows CI runs npm test on push and pull request
 ```
 
-Supporting docs: [architecture](architecture.md), [instance config](instance-config.md), [hosted agents](hosted-agents.md), [phase map](phase-map.md), [Phase 0 plan](phase-0-plan.md).
+Supporting docs: [architecture](architecture.md), [instance config](instance-config.md), [hosted agents](hosted-agents.md), [phase map](phase-map.md), [Phase 0 plan](phase-0-plan.md), [Phase 1 plan](phase-1-plan.md).
 
 ---
 
@@ -233,6 +233,8 @@ Phase 0 does not run Triage, Design, Implement, or Review. The files under `agen
 ## 7. Phase 1 — Triage
 
 **Kickoff:** [Phase 1 triage agent](https://github.com/tsahiduek/clearpath/issues/2), on this repo.
+
+**Design:** [phase-1-plan.md](phase-1-plan.md) (proposed). This section stays the phase boundary. That plan decides the note shape, the approval phrases, and the tests. It does not implement them.
 
 The triage agent reads a new issue and writes a detailed note so a person can approve the direction before any branch exists.
 
@@ -516,4 +518,4 @@ Phase 5, if it is built, adds the personal digest at the end. The demo is comple
 
 Phase 1 is the open issue on this repo: [Phase 1 triage agent](https://github.com/tsahiduek/clearpath/issues/2).
 
-That issue is the triage agent only: the inputs, `triage.md` in the task folder, tests first, and the human approval loop. Work starts there, in plan mode. This plan does not implement it.
+The proposed design is [phase-1-plan.md](phase-1-plan.md). It decides the note shape, the approval phrases, and the tests. Implementation follows approval of that plan. This system plan does not implement the agent.

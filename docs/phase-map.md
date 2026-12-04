@@ -6,7 +6,7 @@ Phase 0 is the scaffold in this repository. Later phases are not implemented. Do
 |-------|----------------|--------------------|
 | 0 | Platform template, instance model, ADRs, `init-instance`, `init-task`, tests | This scaffold |
 | 0b | One hosted run per GitHub issue event; timeout contract | Documented in `hosted-agents.md`. Task init is idempotent. Event delivery is not wired |
-| 1 | Triage agent, `triage.md`, approval request | Placeholder prompt only |
+| 1 | Triage agent, `triage.md`, approval request | Design proposed in [phase-1-plan.md](phase-1-plan.md). Prompt is still a placeholder |
 | 2 | Design agent, `design.md`, branch, draft pull request | Placeholder prompt only. Branch naming rule is implemented for later use |
 | 3 | Implement agent, `implement.md` | Placeholder prompt only |
 | 4 | Review agent, `review.md`, human approval before merge | Placeholder prompt only |
