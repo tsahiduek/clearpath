@@ -31,7 +31,7 @@ Significant platform decisions are ADRs under `/adrs`. Instance notes stay in `i
 
 ## Stages
 
-Triage, then Design, then Implement, then Review. Each stage writes its deliverable into the task folder and waits for explicit human approval before the next stage.
+Triage, then Design, then Implement, then Review. Each stage writes its deliverable into the task folder and waits for explicit human approval before the next stage. The Phase 1 triage design is proposed in `docs/phase-1-plan.md`. The triage prompt stays a placeholder until that plan is approved.
 
 Design creates the branch and the draft pull request. Phase 0 does not run these stages. The prompt files are placeholders. Timeout handling is specified in `hosted-agents.md` and is not implemented here.
 
