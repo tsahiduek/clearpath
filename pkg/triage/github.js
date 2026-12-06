@@ -88,11 +88,19 @@ export function createGitHub({ repoUrl, env = process.env, fetchImpl = globalThi
           method: "POST",
           body: { query, variables: { ...project.variables, cursor } },
         });
-        const connection = projectItems(body, project.ownerType);
-        for (const node of connection?.nodes ?? []) {
+        if (Array.isArray(body?.errors) && body.errors.length) {
+          const message = body.errors.map((error) => error?.message).filter(Boolean).join("; ");
+          throw new ClearPathError(`GitHub project query failed for ${projectUrl} (${message || "GraphQL error"}).`);
+        }
+        const projectNode = projectOwner(body, project.ownerType);
+        if (!projectNode?.projectV2?.items) {
+          throw new ClearPathError(`GitHub project query did not return a project for ${projectUrl}.`);
+        }
+        const connection = projectNode.projectV2.items;
+        for (const node of connection.nodes ?? []) {
           if (node?.content?.number) numbers.push(node.content.number);
         }
-        if (!connection?.pageInfo?.hasNextPage) break;
+        if (!connection.pageInfo?.hasNextPage) break;
         cursor = connection.pageInfo.endCursor;
       }
       return numbers;
@@ -209,9 +217,9 @@ function projectQuery(project) {
   return `query($owner:String!,$name:String!,$number:Int!,$cursor:String){ repository(owner:$owner, name:$name){ projectV2(number:$number){ items(first:100, after:$cursor){ pageInfo { hasNextPage endCursor } nodes { content { ... on Issue { number } } } } } } }`;
 }
 
-function projectItems(body, ownerType) {
+function projectOwner(body, ownerType) {
   const data = body?.data;
-  if (ownerType === "organization") return data?.organization?.projectV2?.items;
-  if (ownerType === "user") return data?.user?.projectV2?.items;
-  return data?.repository?.projectV2?.items;
+  if (ownerType === "organization") return data?.organization;
+  if (ownerType === "user") return data?.user;
+  return data?.repository;
 }

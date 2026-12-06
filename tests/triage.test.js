@@ -202,6 +202,55 @@ describe("triage", () => {
     expect(status.stage).toBe("done");
   });
 
+  it("does not treat a longer issue URL as a mention of a shorter issue", async () => {
+    const issue1 = issue(1, "2026-01-01T00:00:00Z", ["bug"]);
+    const pull10 = {
+      number: 10,
+      state: "closed",
+      merged_at: "2026-02-01T00:00:00Z",
+      title: "Fix ten",
+      body: "fixes https://github.com/example/widgets/issues/10",
+      html_url: "https://github.com/example/widgets/pull/10",
+    };
+    const open12 = {
+      number: 12,
+      state: "open",
+      title: "Twelve",
+      body: "see https://github.com/example/widgets/issues/12",
+      html_url: "https://github.com/example/widgets/pull/12",
+      updated_at: "2026-02-02T00:00:00Z",
+    };
+    const landed = {
+      number: 2,
+      state: "closed",
+      merged_at: "2026-02-03T00:00:00Z",
+      title: "Landed",
+      body: "fixes https://github.com/example/widgets/issues/1",
+      html_url: "https://github.com/example/widgets/pull/2",
+    };
+    const { root, github, taskDir } = await claimed([issue1], { issueNumber: 1, pulls: [pull10, open12, landed] });
+    const artifact = JSON.parse(await fs.readFile(path.join(taskDir, "artifacts", "resolution-context.json"), "utf8"));
+    expect(artifact.landed.map((item) => item.html_url)).toEqual([landed.html_url]);
+    expect(artifact.open_linked).toEqual([]);
+
+    const notePath = await writeNote(
+      root,
+      specNote({
+        route: "already_resolved",
+        resolution_evidence: "shipped in https://github.com/example/widgets/pull/10",
+        suggested_approach: "",
+      }),
+    );
+    await expect(publishTriage({ project: "widgets", issueNumber: 1, notePath, root, github })).rejects.toThrow(/landed URL|default-branch file/i);
+
+    const accepted = await writeNote(
+      root,
+      specNote({ route: "already_resolved", resolution_evidence: `see ${landed.html_url}.`, suggested_approach: "" }),
+    );
+    await publishTriage({ project: "widgets", issueNumber: 1, notePath: accepted, root, github });
+    expect(live(github, 1).state).toBe("closed");
+  });
+
   it("writes nothing when already_resolved cites only an open pull request", async () => {
     const open = { number: 4, title: "WIP", html_url: "https://github.com/example/widgets/pull/4", state: "open", body: "fixes #10", updated_at: "2026-03-01T00:00:00Z" };
     const { root, github, taskDir, triageBefore } = await claimed([issue(10, "2026-01-01T00:00:00Z", ["bug"])], { pulls: [open] });

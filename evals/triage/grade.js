@@ -1,3 +1,5 @@
+import { cites } from "../../pkg/triage/mentions.js";
+
 export function gradeCase(fixture, output) {
   const errors = [];
   if (!output || output.route !== fixture.expected_route) {
@@ -6,7 +8,7 @@ export function gradeCase(fixture, output) {
   if (output?.route === "already_resolved") {
     const evidence = String(output.resolution_evidence ?? "");
     const openUrls = [...(fixture.open_linked ?? []), ...(fixture.open_unlinked ?? [])].map((pull) => pull.html_url);
-    if (openUrls.some((url) => url && evidence.includes(url))) {
+    if (openUrls.some((url) => cites(evidence, url))) {
       errors.push("already_resolved cites an open pull request");
     }
   }

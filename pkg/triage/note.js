@@ -1,4 +1,5 @@
 import { isOlder } from "./duplicates.js";
+import { cites } from "./mentions.js";
 
 const ROUTES = new Set(["needs_info", "already_resolved", "spec", "duplicate"]);
 const RISKS = new Set(["low", "medium", "high"]);
@@ -24,10 +25,10 @@ export function validateNote(note, context) {
     const evidence = typeof note.resolution_evidence === "string" ? note.resolution_evidence : "";
     if (!evidence.trim()) return "already_resolved requires resolution evidence.";
     const openUrls = [...(context.open_linked ?? []), ...(context.open_unlinked ?? [])].map((pull) => pull.html_url);
-    if (openUrls.some((url) => evidence.includes(url))) return "already_resolved cannot cite an open pull request.";
+    if (openUrls.some((url) => cites(evidence, url))) return "already_resolved cannot cite an open pull request.";
     const files = context.files ?? [];
     const landedUrls = (context.landed ?? []).map((item) => item.html_url).filter(Boolean);
-    if (!files.some((file) => evidence.includes(file)) && !landedUrls.some((url) => evidence.includes(url))) {
+    if (!files.some((file) => cites(evidence, file)) && !landedUrls.some((url) => cites(evidence, url))) {
       return "already_resolved must cite a default-branch file or a landed URL.";
     }
   }
