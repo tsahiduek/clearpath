@@ -74,6 +74,8 @@ export async function initTask({
     folder,
     stage: "triage",
     approval: "pending",
+    route: null,
+    claim_id: null,
     issue_number: number,
     issue_url: url,
     branch: null,

@@ -1,0 +1,19 @@
+{
+  "issue": {
+    "number": 1,
+    "title": "@medusajs/ui: Drawer and FocusModal close (X) button has no accessible name",
+    "body": "### Package.json file\n\n```\n\"@medusajs/ui\": \"4.2.13\" (also reproduced on develop, @medusajs/ui 4.3.1)\n\"@medusajs/dashboard\": \"2.22.6\"\n```\n\n### Node.js version\n\nv24.19.0\n\n### Database and its version\n\nPostgreSQL 17\n\n### Operating system name and version\n\nmacOS 27.3\n\n### Browser name\n\nChrome\n\n### What happended?\n\nThe close (X) button that `Drawer.Header` and `FocusModal.Header` render has no accessible name. It is an `IconButton` with only the `XMark` icon inside, and there is no `aria-label`, title or visible text:\n\n- `packages/design-system/ui/src/components/drawer/drawer.tsx` line 148-149\n- `packages/design-system/ui/src/components/focus-modal/focus-modal.tsx` line 129-130\n\nIn the admin you can see it on any edit drawer, for example Settings > Store > Edit. In the accessibility tree the button is `role=\"button\"` with name `\"\"`, so a screen reader only says \"button\". axe reports it as `button-name`, and it fails WCAG 2.2 SC 4.1.2 (Name, Role, Value).\n\nThis is the same problem that #17815 / #17819 fixed for the toast dismiss button. #17279 tried to cover the drawer as well but was closed because it had no linked issue.\n\n### Expected behavior\n\nThe close button has an accessible name, for example \"Close\", like the toast dismiss button now has \"Dismiss\".\n\n### Actual behavior\n\nThe close button has an empty accessible name.\n\n### Link to reproduction repo\n\nRendering `<Drawer open><Drawer.Header><Drawer.Title>Edit</Drawer.Title></Drawer.Header></Drawer>` from `@medusajs/ui` is enough: the X button has no name. A fix with tests is on my fork: https://github.com/uhlhosting/medusa/tree/fix/ui-close-button-accessible-name (the two new specs fail on develop). I'd be happy to open the PR if you assign this issue to me.\n",
+    "html_url": "https://github.com/tsahiduek/medusa/issues/1",
+    "created_at": "2026-12-06T14:39:37Z",
+    "labels": [
+      "clearpath:working",
+      "clearpath:c-25db5af02d51"
+    ]
+  },
+  "landed": [],
+  "open_linked": [],
+  "open_unlinked": [],
+  "open_issues": [],
+  "files": [],
+  "task_folder": "instances/medusa/tasks/f08d7995-1b2f-4443-aed1-caf681b16226-medusajs-ui-drawer-and-focusmodal-close"
+}

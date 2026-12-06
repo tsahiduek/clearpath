@@ -76,7 +76,7 @@ node pkg/triage/cli.js janitor --project <project> [--post]
 
 Stdout is the JSON result. A later MCP tool returns that same JSON for the same input.
 
-`npm test` runs the tests. It does not call a model. `npm run eval:triage` runs the evals and does call a model. The eval script is absent from CI.
+`npm test` runs the tests. It does not call a model. `npm run eval:triage` reads `agents/triage/prompt.md`, sends each fixture to a model, and compares the route. CI runs that command only when `agents/triage/prompt.md` changes.
 
 ## Same package on a machine and in an automation
 
@@ -111,7 +111,7 @@ node pkg/triage/cli.js load_issue_context --project <project> --issue-number 123
 node pkg/triage/cli.js publish_triage --project <project> --issue-number 123 --note <file> --post
 ```
 
-`claim_issue` returning `{"status":"lost"}` ends the run. Otherwise the agent reads the context JSON, writes the note, and runs `publish_triage`. Each command is one process. The model chooses the route between `load_issue_context` and `publish_triage`. The tools themselves stay in the package.
+`claim_issue` returning `{"status":"lost"}` ends the run. `load_issue_context` is the last tool before the model call. After it gathers the lists, it reads the labels again. Another `clearpath:c-*` label makes it remove `clearpath:c-<id>` and `clearpath:working` and return `{"status":"lost"}`. The prompt stops, and the model is not called. Otherwise the agent reads the context JSON, writes the note, and runs `publish_triage`. The model chooses the route between `load_issue_context` and `publish_triage`. The tools themselves stay in the package.
 
 A person on a laptop runs the same commands in a clone of the same branch. The cron is the only difference.
 
@@ -217,7 +217,7 @@ ADR-0007 is the decision.
 2. The agent adds `clearpath:c-<id>`.
 3. The agent reads the labels. If another `clearpath:c-*` label is present, the agent removes its own claim label and exits 0. It does not add `clearpath:working`. It does not call a model.
 4. The agent adds `clearpath:working`, writes `claim_id` into `status.yaml`, and creates the task folder through `init-task` when the folder is missing.
-5. Immediately before the model call, the agent reads the labels again. Another claim label means the agent removes `clearpath:c-<id>` and `clearpath:working`, and exits 0 with no model call.
+5. Immediately before the model call, `load_issue_context` reads the labels again. Another claim label means it removes `clearpath:c-<id>` and `clearpath:working` and returns `lost`. The prompt stops. It does not call a model. There is no second tool for this read.
 
 A finished route removes `clearpath:working` and `clearpath:c-<id>`.
 
@@ -466,7 +466,7 @@ An instance may replace the file with `instances/<project>/agents/triage/prompt.
 
 `evals/triage/cases/` holds fixtures: issue title and body, the three pull-request lists, a file list, and the other open issues. Each fixture names the expected route.
 
-`npm run eval:triage` sends each fixture through the triage prompt and compares the route. It is not part of `npm test` and it does not run in CI.
+`npm run eval:triage` sends each fixture through `agents/triage/prompt.md` and compares the route. It is not part of `npm test`. CI runs it only when that prompt file changes.
 
 The set includes:
 
@@ -512,7 +512,6 @@ Applying the Terraform needs a Cursor credential and is done by that person. It 
 - Scanning closed issues for duplicates.
 - Work that spans more than one repository.
 - `record.home` of `dedicated` or `target`, and `record.kind` of `jira` or `monday`.
-- Running the evals in CI.
 - A hosted MCP server. `pkg/triage/tools.js` is the list that server would wrap.
 - Committing `CURSOR_TOKEN` or Terraform state.
 - A GitHub Actions scheduler that starts the automation only after `select` prints an issue number.

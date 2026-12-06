@@ -1,0 +1,20 @@
+# branch stays null until Design. blocked is filled only on an approval timeout.
+uuid: f08d7995-1b2f-4443-aed1-caf681b16226
+project: medusa
+short_title: medusajs-ui-drawer-and-focusmodal-close
+folder: f08d7995-1b2f-4443-aed1-caf681b16226-medusajs-ui-drawer-and-focusmodal-close
+stage: triage
+approval: pending
+route: spec
+claim_id: 25db5af02d51
+issue_number: 1
+issue_url: https://github.com/tsahiduek/medusa/issues/1
+branch: null
+draft_pr_url: null
+blocked:
+  reason: null
+  decision: null
+  who_must_answer: null
+  choices: null
+created_at: 2026-12-06T19:55:08Z
+updated_at: 2026-12-06T20:02:47Z

@@ -123,6 +123,19 @@ describe("init-instance", () => {
     expect(github.requests).toEqual([]);
   });
 
+  it("rejects an invalid instance URL before asking GitHub for a default branch", async () => {
+    const { root, github } = await setup();
+    const result = await runScript(
+      SCRIPT,
+      initArgs({ instanceRepoUrl: "https://example.com/not-github" }),
+      { root, githubBase: github.base },
+    );
+    expect(result.code).not.toBe(0);
+    expect(result.stderr).toMatch(/github\.com/i);
+    await expect(fs.access(path.join(root, "instances", "widgets"))).rejects.toThrow();
+    expect(github.requests).toEqual([]);
+  });
+
   it("rejects a non-HTTPS URL and a URL that embeds credentials", async () => {
     const { root, github } = await setup();
     const insecure = await runScript(

@@ -2,7 +2,7 @@
 
 You have one issue number. Do not pick a different issue.
 
-Run, and stop if `claim_issue` returns `lost`:
+Run, and stop if `claim_issue` or `load_issue_context` returns `lost`:
 
     node pkg/triage/cli.js claim_issue --project <project> --issue-number <n>
     node pkg/triage/cli.js load_issue_context --project <project> --issue-number <n>

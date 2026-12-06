@@ -20,6 +20,7 @@ export async function initInstance({
   fetchImpl,
 } = {}) {
   assertProjectName(name);
+  const instanceRepo = parseGitHubRepoUrl(instanceRepoUrl);
   const targetRepo = parseGitHubRepoUrl(targetRepoUrl);
   const destination = instanceDir(root, name);
   if (await pathExists(destination)) {
@@ -35,7 +36,7 @@ export async function initInstance({
   const config = buildInstanceConfig({
     name,
     displayName,
-    instanceRepoUrl,
+    instanceRepoUrl: instanceRepo.url,
     targetRepoUrl: targetRepo.url,
     defaultBranch,
     localPath,

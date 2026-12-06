@@ -12,7 +12,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "init:instance": "node scripts/init-instance.mjs",
-    "init:task": "node scripts/init-task.mjs"
+    "init:task": "node scripts/init-task.mjs",
+    "triage": "node pkg/triage/cli.js",
+    "eval:triage": "node evals/triage/run.js"
   },
   "dependencies": {
     "yaml": "^2.9.1"

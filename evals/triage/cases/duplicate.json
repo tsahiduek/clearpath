@@ -1,0 +1,12 @@
+{
+  "name": "duplicate-of-older",
+  "issue": { "number": 12, "title": "Reject quantity zero", "body": "Carts can be checked out with quantity zero." },
+  "open_issues": [
+    { "number": 9, "title": "Reject a cart with quantity zero", "created_at": "2025-12-01T00:00:00Z", "body": "Quantity zero should fail validation." }
+  ],
+  "landed": [],
+  "open_linked": [],
+  "open_unlinked": [],
+  "files": [],
+  "expected_route": "duplicate"
+}

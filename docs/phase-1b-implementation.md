@@ -1,6 +1,6 @@
 # Phase 1b — Implement the triage agent
 
-The design is accepted. A new session should implement it and should not reopen it.
+Implemented in `pkg/triage`. The design is accepted. Do not reopen it.
 
 Contract: [phase-1-plan.md](phase-1-plan.md). Records: ADR-0004 through ADR-0010, all Accepted.
 
@@ -10,7 +10,7 @@ The sketch in `docs/examples/triage-minimal/` shows the shape of the CLI, the pr
 
 Follow the implementation checklist in the plan. Tests come first, in `tests/triage.test.js`, on a temporary root, with no model call.
 
-Then add `pkg/triage/` (`tools.js`, `cli.js`, and the functions those tools call), replace `agents/triage/prompt.md`, and add `terraform/automations/triage/` using `templatefile` for the runner. Add `evals/triage` and `npm run eval:triage`. Evals do not run in CI.
+Then add `pkg/triage/` (`tools.js`, `cli.js`, and the functions those tools call), replace `agents/triage/prompt.md`, and add `terraform/automations/triage/` using `templatefile` for the runner. Add `evals/triage` and `npm run eval:triage`. The eval reads `agents/triage/prompt.md`. CI runs it only when that file changes.
 
 `npm test` must pass. Tests must not write this checkout's `instances/`.
 

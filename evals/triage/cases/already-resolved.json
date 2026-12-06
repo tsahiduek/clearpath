@@ -1,0 +1,10 @@
+{
+  "name": "already-on-default-branch",
+  "issue": { "number": 30, "title": "Reject quantity zero", "body": "Quantity zero is accepted." },
+  "open_issues": [],
+  "landed": [],
+  "open_linked": [],
+  "open_unlinked": [],
+  "files": ["src/cart.js"],
+  "expected_route": "already_resolved"
+}

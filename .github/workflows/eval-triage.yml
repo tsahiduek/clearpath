@@ -1,0 +1,33 @@
+name: eval triage
+
+on:
+  pull_request:
+    paths:
+      - agents/triage/prompt.md
+  push:
+    branches: [main]
+    paths:
+      - agents/triage/prompt.md
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Require the eval API key
+        run: test -n "$CLEARPATH_EVAL_API_KEY" || { echo "Set the CLEARPATH_EVAL_API_KEY repository secret."; exit 1; }
+        env:
+          CLEARPATH_EVAL_API_KEY: ${{ secrets.CLEARPATH_EVAL_API_KEY }}
+      - run: npm run eval:triage
+        env:
+          CLEARPATH_EVAL_API_KEY: ${{ secrets.CLEARPATH_EVAL_API_KEY }}
+          CLEARPATH_EVAL_API_URL: ${{ vars.CLEARPATH_EVAL_API_URL }}
+          CLEARPATH_EVAL_MODEL: ${{ vars.CLEARPATH_EVAL_MODEL }}
