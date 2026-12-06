@@ -5,7 +5,7 @@ import path from "node:path";
 import { parse, stringify } from "yaml";
 import { afterEach, describe, expect, it } from "vitest";
 import { gradeCase } from "../evals/triage/grade.js";
-import { runCases } from "../evals/triage/run.js";
+import { readTriagePrompt, runCases } from "../evals/triage/run.js";
 import { claimIssue, issuePicker, loadIssueContext, publishTriage, janitor } from "../pkg/triage/index.js";
 import { listTaskDirs, makeSandbox, removeSandbox, repoPath, runScript, startGithub } from "./helpers.js";
 
@@ -423,8 +423,12 @@ describe("triage", () => {
     const passed = await runCases(async () => ({ route: "spec", resolution_evidence: "src/cart.js", duplicate_of: 9 }));
     expect(passed.cases).toBe(5);
     expect(passed.failures.length).toBeGreaterThan(0);
-    const matched = await runCases(async (prompt) => {
-      const fixture = JSON.parse(prompt.slice(prompt.indexOf("{\n")));
+    const triagePrompt = await readTriagePrompt();
+    expect(triagePrompt).toBe(await fs.readFile(repoPath("agents", "triage", "prompt.md"), "utf8"));
+    expect(triagePrompt).not.toMatch(/You are the ClearPath triage model/);
+    const matched = await runCases(async (fixtureText, prompt) => {
+      expect(prompt).toBe(triagePrompt);
+      const fixture = JSON.parse(fixtureText);
       const route = fixture.files?.length ? "already_resolved" : fixture.open_linked?.length ? "spec" : fixture.open_issues?.length ? "duplicate" : fixture.issue.title.includes("guest") ? "needs_info" : "spec";
       return { route, resolution_evidence: "src/cart.js", duplicate_of: 9 };
     });

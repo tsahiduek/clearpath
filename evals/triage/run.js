@@ -4,29 +4,29 @@ import { pathToFileURL } from "node:url";
 import { fileURLToPath } from "node:url";
 import { gradeCase } from "./grade.js";
 
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const casesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "cases");
+const promptPath = path.join(repoRoot, "agents", "triage", "prompt.md");
 
-const prompt = `You are the ClearPath triage model. Reply with one JSON object and no other text.
-Fields: route, summary, resolution_evidence, duplicate_of.
-route is needs_info, already_resolved, spec, or duplicate.
-already_resolved only when a default-branch file or a landed URL shows the behavior. An open pull request is not already_resolved.
-duplicate_of must be an older issue number from open_issues.
-`;
+export async function readTriagePrompt() {
+  return fs.readFile(promptPath, "utf8");
+}
 
 export async function runCases(complete) {
+  const prompt = await readTriagePrompt();
   const names = (await fs.readdir(casesDir)).filter((name) => name.endsWith(".json")).sort();
   const failures = [];
   for (const name of names) {
     const fixture = JSON.parse(await fs.readFile(path.join(casesDir, name), "utf8"));
     const { expected_route: _expected, name: _name, ...visible } = fixture;
-    const output = await complete(`${prompt}\n\nFixture:\n${JSON.stringify(visible, null, 2)}`);
+    const output = await complete(JSON.stringify(visible, null, 2), prompt);
     const errors = gradeCase(fixture, output);
     if (errors.length) failures.push({ name, errors, output });
   }
   return { cases: names.length, failures };
 }
 
-async function modelComplete(fixturePrompt) {
+async function modelComplete(fixtureText, prompt) {
   const key = process.env.CLEARPATH_EVAL_API_KEY;
   if (!key) {
     throw new Error(
@@ -43,7 +43,7 @@ async function modelComplete(fixturePrompt) {
       temperature: 0,
       messages: [
         { role: "system", content: prompt },
-        { role: "user", content: fixturePrompt },
+        { role: "user", content: fixtureText },
       ],
     }),
   });

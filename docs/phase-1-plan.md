@@ -76,7 +76,7 @@ node pkg/triage/cli.js janitor --project <project> [--post]
 
 Stdout is the JSON result. A later MCP tool returns that same JSON for the same input.
 
-`npm test` runs the tests. It does not call a model. `npm run eval:triage` runs the evals and does call a model. The eval script is absent from CI.
+`npm test` runs the tests. It does not call a model. `npm run eval:triage` reads `agents/triage/prompt.md`, sends each fixture to a model, and compares the route. CI runs that command only when `agents/triage/prompt.md` changes.
 
 ## Same package on a machine and in an automation
 
@@ -466,7 +466,7 @@ An instance may replace the file with `instances/<project>/agents/triage/prompt.
 
 `evals/triage/cases/` holds fixtures: issue title and body, the three pull-request lists, a file list, and the other open issues. Each fixture names the expected route.
 
-`npm run eval:triage` sends each fixture through the triage prompt and compares the route. It is not part of `npm test` and it does not run in CI.
+`npm run eval:triage` sends each fixture through `agents/triage/prompt.md` and compares the route. It is not part of `npm test`. CI runs it only when that prompt file changes.
 
 The set includes:
 
@@ -512,7 +512,6 @@ Applying the Terraform needs a Cursor credential and is done by that person. It 
 - Scanning closed issues for duplicates.
 - Work that spans more than one repository.
 - `record.home` of `dedicated` or `target`, and `record.kind` of `jira` or `monday`.
-- Running the evals in CI.
 - A hosted MCP server. `pkg/triage/tools.js` is the list that server would wrap.
 - Committing `CURSOR_TOKEN` or Terraform state.
 - A GitHub Actions scheduler that starts the automation only after `select` prints an issue number.
