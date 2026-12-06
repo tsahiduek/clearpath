@@ -2,7 +2,7 @@ import { ClearPathError, parseGitHubRepoUrl } from "./schema.mjs";
 
 /**
  * Ask GitHub for the default branch of whatever repository URL was given.
- * The lookup is GET /repos/{owner}/{repo}. It does not inspect fork parentage.
+ * The lookup is GET /repos/{owner}/{repo}. It does not look up a parent repository.
  */
 export async function fetchDefaultBranch(repoUrl, { fetchImpl = globalThis.fetch, env = process.env } = {}) {
   const repo = parseGitHubRepoUrl(repoUrl);

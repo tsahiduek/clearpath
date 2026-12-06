@@ -5,9 +5,11 @@ project:
   name: ""
   display_name: ""
 
+instance:
+  repo_url: ""
+
 target:
-  fork_url: ""
-  upstream_url: ""
+  repo_url: ""
   default_branch: ""
   local_path: null
 

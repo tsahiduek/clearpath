@@ -8,11 +8,11 @@ Phase 0b locks the operating model. This repository ships the docs and idempoten
 2. The instance is the folder `instances/<project>/`. It points at the external target app repo `<target-repo-url>`.
 3. **One hosted agent run per GitHub issue event** on the writable repository. That run handles only that issue.
 4. On start, the run calls task init. Task init is idempotent on the issue number stored in `status.yaml`. A duplicate event finds the task and exits 0.
-5. The run reads `instances/<project>/config.yaml` for `target.fork_url` and `target.upstream_url`. It may clone or attach the **writable** repository as a second checkout. That checkout is never nested under `instances/`. The upstream URL is reference only. Do not push there.
+5. The run reads `instances/<project>/config.yaml` for `instance.repo_url` and `target.repo_url`. It may clone or attach the app repository as a second checkout. That checkout is never nested under `instances/`.
 6. Artifacts go in `instances/<project>/tasks/<uuid>-<short-title>/`.
 7. Stage instructions: `instances/<project>/agents/<stage>/prompt.md` if present, otherwise `agents/<stage>/prompt.md`.
 
-There is no background poller. A person does not create task folders.
+Phase 0 does not poll for issues, and a person does not create task folders by hand. The Phase 1 plan proposes a selector command a person or a schedule runs. Until that plan is accepted, this page stays the Phase 0 rule.
 
 Pushes and pull requests go to the writable repository only. How that run authenticates is a later ADR. Phase 0 stores URLs only. Use GitHub Actions or Cursor secrets when a later phase needs credentials. Do not commit them.
 

@@ -72,7 +72,7 @@ Two roots, always:
 | This repo | Instance config, task folders, stage deliverables, ADRs, plans |
 | Writable target repo | Product code, the task branch, the draft pull request |
 
-The upstream URL is a reference. Agents do not push to it. The target checkout is never nested under `instances/`.
+`instance.repo_url` is the git repository that holds the instance. `target.repo_url` is the app repository. The app checkout is never nested under `instances/`.
 
 ### Instance
 
@@ -81,14 +81,14 @@ A person runs instance init once per target:
 ```bash
 npm run init:instance -- \
   --name <project> \
-  --fork-url <target-repo-url> \
-  --upstream-url <upstream-repo-url> \
+  --instance-repo-url <instance-repo-url> \
+  --target-repo-url <app-repo-url> \
   --display-name "<display name>"
 ```
 
 That creates `instances/<project>/` with `config.yaml`, `memory/`, `rules/`, `agents/`, and `tasks/`. Init asks GitHub for the default branch of the writable URL. Any GitHub repository is handled the same way. Init does not clone.
 
-`config.yaml` records `github.approval_timeout_hours` (template default 72). The field name `fork_url` means the writable repository, including when GitHub does not call that repo a fork.
+`config.yaml` records `github.approval_timeout_hours` (template default 72). `instance.repo_url` holds the instance. `target.repo_url` is the app repository.
 
 ### Task
 
@@ -195,12 +195,12 @@ agents/           triage, design, implement, review — prompt.md per stage
 scripts/          init-instance.mjs, init-task.mjs, branch naming
 instances/        empty until a person inits a project
 templates/        instance and task trees
-docs/             this plan, the Phase 0 plan, architecture, config, hosted agents
+docs/             this plan, the Phase 0 plan, the proposed Phase 1 plan, architecture, config, hosted agents
 tests/            Vitest for init, branch names, and prompt paths
 .github/workflows CI runs npm test on push and pull request
 ```
 
-Supporting docs: [architecture](architecture.md), [instance config](instance-config.md), [hosted agents](hosted-agents.md), [phase map](phase-map.md), [Phase 0 plan](phase-0-plan.md).
+Supporting docs: [architecture](architecture.md), [instance config](instance-config.md), [hosted agents](hosted-agents.md), [phase map](phase-map.md), [Phase 0 plan](phase-0-plan.md), [Phase 1 plan](phase-1-plan.md).
 
 ---
 
@@ -234,72 +234,53 @@ Phase 0 does not run Triage, Design, Implement, or Review. The files under `agen
 
 **Kickoff:** [Phase 1 triage agent](https://github.com/tsahiduek/clearpath/issues/2), on this repo.
 
-The triage agent reads a new issue and writes a detailed note so a person can approve the direction before any branch exists.
+**Design:** [phase-1-plan.md](phase-1-plan.md) (proposed). This section stays the phase boundary. That plan is the contract for the note, the three routes, the selector, and the tests. It does not implement them.
+
+The agent lives in `pkg/triage`. In generic mode it takes the oldest open issue that has no `clearpath:` label, or that has `clearpath:ready-for-triage`. An empty list exits 0 with no model call. The route is `needs_info`, `already_resolved`, `spec`, or `duplicate`. A duplicate is closed with a reference to the older issue. The decisions are ADR-0004 through ADR-0008. The contract is [phase-1-plan.md](phase-1-plan.md).
 
 ### Inputs
 
+- The issue number the command printed, or the issue number a person passed
 - Issue title, body, and labels
+- Open pull requests that do not mention any issue, listed by the command
 - `instances/<project>/config.yaml`
-- The task folder from `init-task`
+- The existing task folder, when this issue was triaged before
 
 ### Outputs
 
-`instances/<project>/tasks/<uuid>-<short-title>/triage.md` with:
+`triage.md` in that task folder, with one route. The code sets the matching `clearpath:` label and posts one issue comment.
 
-- summary
-- affected areas
-- risk
-- suggested approach
-- open questions
+`spec` does not open a pull request. Design does that later. `already_resolved` closes the issue. `needs_info` leaves it open until the requester answers or the janitor closes it after 5 days.
 
-Plus an approval request on the issue, and a snapshot under `approvals/`.
-
-`branch` and `draft_pr_url` stay null. `stage` stays `triage` until approval.
+A manual re-run uses the same folder. It does not create a branch or a second pull request.
 
 ### 7a. Local
 
-Start in plan mode. Write tests first, against a temporary ClearPath root, the same way Phase 0 tests do. Tests do not write the real `instances/` tree.
+The test list is in [phase-1-plan.md](phase-1-plan.md). Tests run against a temporary ClearPath root. They do not write the real `instances/` tree.
 
-Tests to land before the agent:
-
-- Given an issue payload and an existing task folder, the writer produces `triage.md` with the five sections above.
-- The file is that task's `triage.md`.
-- `status.yaml` stays `stage: triage`, `approval: pending`, `branch: null` until a person approves.
-- Running triage again for the same issue updates `triage.md` in the existing folder.
-- The timeout path sets `stage: blocked`, records one decision, one person who must answer, and two choices, and leaves the folder in place.
-- Explicit approval is the transition that sets `approval: approved`.
-
-Then replace `agents/triage/prompt.md` with the real stage instructions, including the approval loop in §4. An instance override at `instances/<project>/agents/triage/prompt.md` still wins.
+Then replace `agents/triage/prompt.md`. An instance override at `instances/<project>/agents/triage/prompt.md` still wins.
 
 ### 7b. Hosted
 
-One hosted agent run per GitHub issue event on the writable repository. The run calls `init-task`, writes `triage.md` into the task folder, and posts the approval request. A duplicate event finds the task and does not create a second folder.
+One selector run prints one issue number. One agent run triages that issue, writes `triage.md`, and stops. A manual run is given the issue number and uses the existing folder.
 
-The run's workspace is this repo. It reads the instance folder here. It may attach the writable target as a second checkout so triage can name real areas. That checkout is never placed under `instances/`.
-
-### Candidate ADRs
-
-Number these only when the decision is made:
-
-- Triage deliverable schema, if the five sections need a stricter shape
-- Risk classification criteria
-- How a human comment restarts triage
+The run's workspace is this repo. It may attach the writable target as a second checkout so triage can name real areas. That checkout is never placed under `instances/`.
 
 ### Done when
 
-Local tests pass. A local run writes a complete `triage.md` and an approval request. The hosted run does the same for one real issue event and stops until a person approves.
+Local tests pass. A local run writes a complete `triage.md`, sets one route label, and posts one comment. A re-run of an issue that already has a design pull request URL keeps that URL.
 
 ---
 
 ## 8. Phase 2 — Design
 
-The design agent turns an approved triage into a design, a branch, and a draft pull request.
+The design agent turns a triage whose route is `spec` into a design, a branch, and one draft spec pull request. A person approves that pull request. When it merges, Design adds the label `clearpath:fast-track`, which means implementation may start.
 
 ### Inputs
 
-- Approved `triage.md`
+- `triage.md` whose route is `spec`
 - Instance config and the task UUID
-- Task folder with `approval: approved` from triage
+- The same task folder, with `route: spec`
 
 ### Outputs
 
@@ -516,4 +497,4 @@ Phase 5, if it is built, adds the personal digest at the end. The demo is comple
 
 Phase 1 is the open issue on this repo: [Phase 1 triage agent](https://github.com/tsahiduek/clearpath/issues/2).
 
-That issue is the triage agent only: the inputs, `triage.md` in the task folder, tests first, and the human approval loop. Work starts there, in plan mode. This plan does not implement it.
+The proposed design is [phase-1-plan.md](phase-1-plan.md). It decides the note shape, the approval phrases, and the tests. Implementation follows approval of that plan. This system plan does not implement the agent.

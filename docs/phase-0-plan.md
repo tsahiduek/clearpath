@@ -11,7 +11,7 @@
 | Topic | Decision |
 |-------|----------|
 | Platform repo | New **public** repo `https://github.com/tsahiduek/clearpath`, **MIT**. Local checkout `~/dev/clearpath`. **Not** inside the target app repo. |
-| Instance | The instance is the ClearPath folder `instances/<project>/`. It holds that project's config, memory, rules, and tasks. Its config points at the external target app repo `<target-repo-url>` (the repo ClearPath changes) and records `<upstream-repo-url>` as upstream reference only. No ClearPath data lives in the target repo. **No tokens.** |
+| Instance | The instance is the ClearPath folder `instances/<project>/`. It holds that project's config, memory, rules, and tasks. Its config stores `instance.repo_url` (the git repository that holds the instance) and `target.repo_url` (the app repository ClearPath changes). No ClearPath data lives in the app repo. **No tokens.** |
 | Naming | Drop the word **slug**. Instance folder = **project name**. Task folder = `<uuid>-<short-title>`. Branch = `clearpath/<project>/<short-title>` on the writable target. |
 | Stage prompts | **No `/prompts`**. Stage instructions live at `agents/<stage>/prompt.md`. An instance may override that file. |
 | Approval timeout | **Actionable, not silent.** On expiry: post **one** comment naming the blocked decision, who must answer, and the two choices; set task status `blocked`; **stop**. Do **not** discard folder, branch, or draft PR. A human reply clears `blocked` and **restarts the stage**. No silent retry. |
@@ -33,7 +33,7 @@ ClearPath is a **delivery system template** (not a CI pipeline). It turns a GitH
 - The **platform template** lives in **`tsahiduek/clearpath`** (greenfield, public, MIT).
 - An **instance** is a folder under `/instances/<project>/` inside the ClearPath repo. That folder holds all instance-specific data and points at an external target app repo, `<target-repo-url>`.
 - The target repo is the app ClearPath works on. It is not itself an instance, it is never nested inside ClearPath, and it does not store ClearPath configuration.
-- Every task gets a **UUID**, folder `/instances/<project>/tasks/<uuid>-<short-title>/`, and its own **branch** on the writable fork.
+- Every task gets a **UUID**, folder `/instances/<project>/tasks/<uuid>-<short-title>/`, and its own **branch** on the writable repository.
 - Stages: **Triage → Design → Implement → Review/Release**, each with a human approval loop.
 - **Design** creates the branch and a **draft PR** that captures the design.
 - Significant decisions are recorded as **ADRs** under `/adrs`.
@@ -138,7 +138,7 @@ ClearPath is a **delivery system template** (not a CI pipeline). It turns a GitH
 
 ```text
 instances/<project>/                # project name = folder name
-├── config.yaml                     # fork + upstream URLs (see §5)
+├── config.yaml                     # instance repo URL and app repo URL (see §5)
 ├── memory/
 │   ├── README.md
 │   ├── project.md
@@ -199,7 +199,7 @@ updated_at: "2026-11-29T21:00:00Z"
 
 ## 4. Branch naming convention
 
-**Pattern (on the writable fork only):**
+**Pattern (on the writable repository only):**
 
 ```text
 clearpath/<project>/<short-title>
@@ -216,7 +216,7 @@ clearpath/<project>/<short-title>
 **Rules:**
 
 - Branch is created on the writable target `<target-repo-url>` during **Design**, not Triage.
-- Never push to the upstream repository from ClearPath agents.
+- Agents change the app repository at `target.repo_url`.
 - One branch per task; draft PR opened on that branch; design lives in PR body / `design.md`.
 
 ---
@@ -231,12 +231,13 @@ project:
   name: "<project>"                       # folder name; immutable after create
   display_name: "<display name>"
 
+instance:
+  repo_url: "<instance-repo-url>"         # git repository that holds this instance
+
 target:
-  # Writable target — all agent pushes and PRs go here
-  fork_url: "<target-repo-url>"
-  # Upstream reference only — never push here from ClearPath
-  upstream_url: "<upstream-repo-url>"
-  default_branch: "main"                  # written by init from the target repo’s GitHub default (any name)
+  # App repository — the agent reads it and later opens pull requests here
+  repo_url: "<app-repo-url>"
+  default_branch: "main"                  # written by init from the app repo’s GitHub default (any name)
   # Optional local checkout for local runs; never required for hosted; never a secret
   local_path: null
 
@@ -268,7 +269,7 @@ agents:
 **Validation (Phase 0):**
 
 - `project.name` matches `^[a-z0-9]+(?:-[a-z0-9]+)*$` and equals the folder name
-- `target.fork_url` and `target.upstream_url` are non-empty HTTPS git URLs
+- `instance.repo_url` and `target.repo_url` are non-empty HTTPS git URLs
 - `paths.instance_root` equals `instances/<project.name>`
 - Reject if instance folder already exists
 
@@ -283,8 +284,8 @@ A human runs this **once** when onboarding a target repo.
 ```bash
 node scripts/init-instance.mjs \
   --name <project> \
-  --fork-url <target-repo-url> \
-  --upstream-url <upstream-repo-url> \
+  --instance-repo-url <instance-repo-url> \
+  --target-repo-url <app-repo-url> \
   --display-name "<display name>" \
   [--local-path /path/to/checkout]
 ```
@@ -360,10 +361,10 @@ Documented in `docs/instance-config.md` for debugging only. Supported paths: per
 ### 8.1 `init-instance.test.js`
 
 1. Creates `instances/<project>/` with `config.yaml`, `memory/`, `rules/`, `agents/`, `tasks/`.
-2. `config.yaml` contains `fork_url`, `upstream_url`, `project.name`, `default_branch`.
+2. `config.yaml` contains `instance.repo_url`, `target.repo_url`, `project.name`, `default_branch`.
 3. Rejects invalid project name / missing URLs.
 4. Fails if instance already exists.
-5. Does **not** clone fork or upstream; writes no tokens.
+5. Does **not** clone either repository; writes no tokens.
 
 ### 8.2 `init-task.test.js`
 
@@ -418,7 +419,7 @@ Positive, negative, and follow-on effects.
 1. ClearPath is a **standalone template repo** (`tsahiduek/clearpath`).
 2. Each instance is a folder under `/instances/<project>/` that teams own.
 3. There is **no** platform-wide managed configuration that every instance must inherit beyond the template defaults they copy once.
-4. Targets are external (`<target-repo-url>` and `<upstream-repo-url>` in config). Agents resolve ClearPath (artifacts) and the writable target (code) as two roots.
+4. Config stores `instance.repo_url` and `target.repo_url`. Agents resolve the instance repository (records) and the app repository (code) as two roots.
 
 **Consequences:**
 
@@ -477,9 +478,9 @@ Positive, negative, and follow-on effects.
 
 1. **Primary workspace** = ClearPath (`tsahiduek/clearpath`), local or hosted.
 2. Instance is identified by **project name** / folder (`instances/<project>/`). It points at `<target-repo-url>`.
-3. **Trigger model:** one hosted agent run **per GitHub issue event** for the fork. That run handles **only that issue**.
+3. **Trigger model:** one hosted agent run **per GitHub issue event** for the target repository. That run handles **only that issue**.
 4. On start, the run calls task init (idempotent on `issue_number`). Duplicate events find the existing task and exit.
-5. Agent reads `instances/<project>/config.yaml` for `fork_url` / `upstream_url`. Clone/attach the writable target as a second checkout (never nested under `instances/`). Upstream URL is reference only.
+5. Agent reads `instances/<project>/config.yaml` for `instance.repo_url` and `target.repo_url`. Clone/attach the app repository as a second checkout (never nested under `instances/`).
 6. Artifacts write to `instances/<project>/tasks/<uuid>-<short-title>/`.
 7. Stage instructions: `instances/<project>/agents/<stage>/prompt.md` if present, else `agents/<stage>/prompt.md`.
 8. Document in `docs/hosted-agents.md`. Phase 0b for scaffolding is **docs + init-task idempotency**; full GitHub event wiring can land when agents exist, but the plan locks the model now.
@@ -512,7 +513,7 @@ Phase 0 creates the **fields and docs** for this behavior; agents enforce it fro
 6. Vitest tests (§8); make them pass.
 7. Docs: architecture, instance-config (both URLs, no tokens), hosted-agents (issue-event model + timeout).
 8. GitHub Actions `test.yml` on the ClearPath repo.
-9. Optionally run person `init-instance` for one target with its writable and upstream URLs (still no clone required for Phase 0 tests). Do not commit a filled instance folder.
+9. Optionally run person `init-instance` for one app with its instance repo URL and app repo URL (still no clone required for Phase 0 tests). Do not commit a filled instance folder.
 
 **Expected end state:** template structure exists; person can init an instance; issue-event-oriented task init is idempotent; tests pass; ADR-0001, ADR-0002, and ADR-0003 committed.
 
@@ -523,7 +524,7 @@ Phase 0 creates the **fields and docs** for this behavior; agents enforce it fro
 - Full Triage/Design/Implement/Review agent behavior beyond `prompt.md` placeholders
 - Cloning or vendoring the target app into ClearPath
 - Specifying GitHub token / App credential type (later ADR)
-- Pushing to the upstream repository
+- A third repository URL. The only two are `instance.repo_url` and `target.repo_url`.
 - GitHub App / webhook implementation details beyond the one-run-per-issue-event model
 - Personal Grok Bot overlay (Phase 5)
 - Merging without human final approval
@@ -534,7 +535,7 @@ Phase 0 creates the **fields and docs** for this behavior; agents enforce it fro
 
 Most items from the prior plan are **locked** in §0. Remaining non-blocking confirmations (scaffold can proceed with defaults):
 
-1. **Target repo default branch** — Resolved at init for **any** repository: the script reads the target repo URL from instance config and asks GitHub for that repo’s default branch. No hardcoded branch; fork vs non-fork does not matter. No repository is special-cased.
+1. **Target repo default branch** — Resolved at init for **any** repository: the script reads `target.repo_url` from instance config and asks GitHub for that repository’s default branch. No hardcoded branch. No repository is special-cased.
 2. **Short-title collision** — If two issues produce the same `<short-title>`, UUID in the folder name already disambiguates; branch `clearpath/<project>/<short-title>` could collide — prefer appending a short UUID suffix on conflict? Default proposal: **append `-<first8 of uuid>` only when the branch already exists**.
 
 ---

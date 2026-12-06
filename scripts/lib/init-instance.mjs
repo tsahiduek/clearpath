@@ -11,8 +11,8 @@ import { ClearPathError, assertProjectName, buildInstanceConfig, parseGitHubRepo
  */
 export async function initInstance({
   name,
-  forkUrl,
-  upstreamUrl,
+  instanceRepoUrl,
+  targetRepoUrl,
   displayName,
   localPath,
   root = clearpathRoot(),
@@ -20,8 +20,7 @@ export async function initInstance({
   fetchImpl,
 } = {}) {
   assertProjectName(name);
-  const fork = parseGitHubRepoUrl(forkUrl);
-  const upstream = parseGitHubRepoUrl(upstreamUrl);
+  const targetRepo = parseGitHubRepoUrl(targetRepoUrl);
   const destination = instanceDir(root, name);
   if (await pathExists(destination)) {
     throw new ClearPathError(`Instance folder already exists: instances/${name}`);
@@ -32,12 +31,12 @@ export async function initInstance({
     throw new ClearPathError(`Missing instance template at ${template}`);
   }
 
-  const defaultBranch = await fetchDefaultBranch(fork.url, { fetchImpl, env });
+  const defaultBranch = await fetchDefaultBranch(targetRepo.url, { fetchImpl, env });
   const config = buildInstanceConfig({
     name,
     displayName,
-    forkUrl: fork.url,
-    upstreamUrl: upstream.url,
+    instanceRepoUrl,
+    targetRepoUrl: targetRepo.url,
     defaultBranch,
     localPath,
   });
@@ -46,14 +45,14 @@ export async function initInstance({
   await Promise.all(
     ["memory", "rules", "agents", "tasks"].map((dir) => fs.mkdir(path.join(destination, dir), { recursive: true })),
   );
-  const configYaml = `# Repository URLs only. Default branch is read from GitHub for the writable repository.\n${stringify(config, { lineWidth: 0 })}`;
+  const configYaml = `# Repository URLs only. Default branch is read from GitHub for the app repository.\n${stringify(config, { lineWidth: 0 })}`;
   await fs.writeFile(path.join(destination, "config.yaml"), configYaml, "utf8");
 
   const message = [
     `Created instance instances/${name}`,
-    `Writable repository: ${config.target.fork_url}`,
-    `Upstream repository: ${config.target.upstream_url}`,
-    `Default branch: ${config.target.default_branch} (GitHub default branch of the writable repository)`,
+    `Instance repository: ${config.instance.repo_url}`,
+    `App repository: ${config.target.repo_url}`,
+    `Default branch: ${config.target.default_branch} (GitHub default branch of the app repository)`,
     "",
     "Next:",
     `- Review instances/${name}/config.yaml. It stores repository URLs only.`,

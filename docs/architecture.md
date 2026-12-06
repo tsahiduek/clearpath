@@ -9,15 +9,16 @@ Two roots:
 | Root | What it holds |
 |------|----------------|
 | ClearPath | Instance config, task folders, stage deliverables, ADRs |
-| Writable target repository | Product code, task branches, draft pull requests |
+| App repository (`target.repo_url`) | Product code, task branches, draft pull requests |
 
-Upstream is a reference URL. Agents do not push to it.
+`instance.repo_url` is the git repository that holds the instance. `target.repo_url` is the app. Those are the only two repository URLs.
 
 ## Layout
 
 ```text
 adrs/           platform decisions
 agents/         default stage instructions at agents/<stage>/prompt.md
+pkg/triage/     triage agent package (Phase 1 plan; not implemented yet)
 scripts/        init-instance (a person, once) and init-task (one issue event)
 instances/      one folder per target; the only place for target-specific data
 docs/           architecture, config, hosted usage
@@ -27,17 +28,17 @@ tests/          Vitest
 
 There is no `/prompts` directory. An instance replaces a stage by adding `instances/<project>/agents/<stage>/prompt.md`. That file wins over `agents/<stage>/prompt.md`.
 
-Significant platform decisions are ADRs under `/adrs`. Instance notes stay in `instances/<project>/memory/decisions.md`. See ADR-0001, ADR-0002, and ADR-0003. Instance data stays in this repository under `instances/<project>/`, not in the target app repo.
+Significant platform decisions are ADRs under `/adrs`. Instance notes stay in `instances/<project>/memory/decisions.md`. See ADR-0001, ADR-0002, ADR-0003, and proposed ADR-0004. The default instance home is `instances/<project>/` in this repository. ADR-0004 proposes two other git homes: a dedicated repository, or a directory in the target app.
 
 ## Stages
 
-Triage, then Design, then Implement, then Review. Each stage writes its deliverable into the task folder and waits for explicit human approval before the next stage.
+Triage, then Design, then Implement, then Review. Each stage writes its deliverable into the task folder. Triage sets one route. Design starts only when that route is `spec`, and the person approves the spec on the draft pull request. The Phase 1 triage design is proposed in `docs/phase-1-plan.md`. The triage prompt stays a placeholder until that plan is approved.
 
 Design creates the branch and the draft pull request. Phase 0 does not run these stages. The prompt files are placeholders. Timeout handling is specified in `hosted-agents.md` and is not implemented here.
 
 ## Task identity
 
-Every task has a UUID. The folder is `instances/<project>/tasks/<uuid>-<short-title>/`. The short title is kebab-case, at most 40 characters, taken from the issue title. The UUID is the durable id. The title segment is for people.
+Every task has a UUID. The task folder is the directory `<instance-home>/tasks/<uuid>-<short-title>/`. The default home is `instances/<project>/` in this repository. It holds the notes and `status.yaml` for one GitHub issue. It is not a branch and not a pull request. Those stay on the writable repository, and the folder records their names. The short title is kebab-case, at most 40 characters, taken from the issue title. The UUID is the durable id. The title segment is for people. [ADR-0004](../adrs/ADR-0004-task-folder-is-the-record.md) proposes keeping this record in git, and letting a later instance move the same folder.
 
 `status.yaml` starts at `stage: triage` and `approval: pending`. `branch` and `draft_pr_url` stay null until Design.
 
