@@ -25,10 +25,10 @@ describe("init-task", () => {
       [
         "--name",
         "acme",
-        "--fork-url",
+        "--instance-repo-url",
+        "https://github.com/example/clearpath",
+        "--target-repo-url",
         "https://github.com/example/acme",
-        "--upstream-url",
-        "https://github.com/upstream/acme",
         "--display-name",
         "Acme Catalog",
       ],

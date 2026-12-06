@@ -4,15 +4,15 @@ A person runs instance init **once** per target repository. Task folders are not
 
 ## Target URL
 
-The instance folder is `instances/<project>/`. The target app repo is `<target-repo-url>`. An optional upstream reference is `<upstream-repo-url>`. Do not commit credentials in the instance folder.
+An instance has two repository URLs. `instance.repo_url` is the git repository that holds this instance (config, tasks, prompts). `target.repo_url` is the app repository the agent reads and later changes. Do not commit credentials in the instance folder.
 
-Init does not special-case a repository. It parses `<target-repo-url>` and asks GitHub for that repository's default branch. Any `https://github.com/<owner>/<repo>` works the same way. Fork or not is irrelevant. The upstream URL is stored and is not queried.
+Init asks GitHub for the default branch of `target.repo_url`. Any `https://github.com/<owner>/<repo>` works the same way.
 
 ```bash
 npm run init:instance -- \
   --name <project> \
-  --fork-url <target-repo-url> \
-  --upstream-url <upstream-repo-url> \
+  --instance-repo-url <instance-repo-url> \
+  --target-repo-url <app-repo-url> \
   --display-name "<display name>"
 ```
 
@@ -27,10 +27,11 @@ schema_version: 1
 project:
   name: <project>
   display_name: <display name>
+instance:
+  repo_url: <instance-repo-url>
 target:
-  fork_url: <target-repo-url>
-  upstream_url: <upstream-repo-url>
-  default_branch: main   # whatever GitHub reports for fork_url
+  repo_url: <app-repo-url>
+  default_branch: main   # whatever GitHub reports for the app repository
   local_path: null
 github:
   issues_enabled: true
@@ -50,7 +51,7 @@ agents:
   review: agents/review
 ```
 
-`default_branch` is the GitHub default branch of `target.fork_url` (`main`, `develop`, or any other name). The field name `fork_url` is the writable repository. Pass a repository there even when GitHub does not consider it a fork.
+`default_branch` is the GitHub default branch of `target.repo_url` (`main`, `develop`, or any other name). That URL is the app repository. `instance.repo_url` is where the instance files live.
 
 `github.approval_timeout_hours` is recorded so later stages can block with context. Phase 0 does not run the timer. The blocked path is specified in `hosted-agents.md`.
 
@@ -64,7 +65,7 @@ Agent paths in config are the platform locations. Resolution at runtime is:
 Init rejects the command when:
 
 - `project.name` does not match `^[a-z0-9]+(?:-[a-z0-9]+)*$` (the folder name is this value)
-- either URL is missing, not HTTPS, not a `github.com/<owner>/<repo>` URL, or contains embedded credentials
+- either repository URL is missing, not HTTPS, not a `github.com/<owner>/<repo>` URL, or contains embedded credentials
 - `instances/<project>/` already exists (init will not overwrite it)
 - GitHub does not return a default branch for the writable repository
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. [ADR-0004](ADR-0004-task-folder-is-the-record.md) supersedes the location rule below. The default home stays this repository. An instance may later keep the same folder in a dedicated repository or in the app repository.
 
 ## Context
 

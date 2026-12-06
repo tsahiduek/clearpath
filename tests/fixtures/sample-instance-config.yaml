@@ -5,9 +5,11 @@ project:
   name: acme
   display_name: Acme Catalog
 
+instance:
+  repo_url: https://github.com/example/clearpath
+
 target:
-  fork_url: https://github.com/example/acme
-  upstream_url: https://github.com/upstream/acme
+  repo_url: https://github.com/example/acme
   default_branch: main
   local_path: null
 

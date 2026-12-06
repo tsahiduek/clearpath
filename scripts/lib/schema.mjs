@@ -84,20 +84,22 @@ export function utcTimestamp(date = new Date()) {
   return date.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
-export function buildInstanceConfig({ name, displayName, forkUrl, upstreamUrl, defaultBranch, localPath }) {
+export function buildInstanceConfig({ name, displayName, instanceRepoUrl, targetRepoUrl, defaultBranch, localPath }) {
   const projectName = assertProjectName(name);
-  const fork = parseGitHubRepoUrl(forkUrl);
-  const upstream = parseGitHubRepoUrl(upstreamUrl);
-  const branch = assertDefaultBranch(defaultBranch, fork.url);
+  const instanceRepo = parseGitHubRepoUrl(instanceRepoUrl);
+  const targetRepo = parseGitHubRepoUrl(targetRepoUrl);
+  const branch = assertDefaultBranch(defaultBranch, targetRepo.url);
   const config = {
     schema_version: 1,
     project: {
       name: projectName,
       display_name: displayName && displayName.trim() !== "" ? displayName.trim() : projectName,
     },
+    instance: {
+      repo_url: instanceRepo.url,
+    },
     target: {
-      fork_url: fork.url,
-      upstream_url: upstream.url,
+      repo_url: targetRepo.url,
       default_branch: branch,
       local_path: localPath && localPath.trim() !== "" ? localPath : null,
     },

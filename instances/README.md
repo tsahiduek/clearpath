@@ -5,8 +5,8 @@ Each target repository is one folder under `instances/<project>/`. A person crea
 ```bash
 npm run init:instance -- \
   --name <project> \
-  --fork-url https://github.com/<owner>/<repo> \
-  --upstream-url https://github.com/<owner>/<repo> \
+  --instance-repo-url https://github.com/<owner>/<repo> \
+  --target-repo-url https://github.com/<owner>/<repo> \
   --display-name "<display name>"
 ```
 

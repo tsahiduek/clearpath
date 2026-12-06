@@ -1,62 +1,333 @@
-# ClearPath Phase 1 Plan — Triage agent
+# ClearPath Phase 1 Plan — Triage
 
-**Status:** Proposed. This pull request is the design. Implementation waits until it is approved.
-**Date:** 3 Dec 2026 (America/Los_Angeles)
+**Status:** Accepted. Implement it from [phase-1b-implementation.md](phase-1b-implementation.md). Do not reopen the decisions below.
+**Date:** 5 Dec 2026
 **Issue:** [Phase 1 triage agent](https://github.com/tsahiduek/clearpath/issues/2)
-**Scope:** Phase 1 only. Local library, tests, and the triage prompt (1a), plus the hosted run notes (1b). Design, Implement, and Review stay placeholders.
 
-The boundary for this phase is [system plan §7](system-plan.md). This document decides the note shape, the approval phrases, the status transitions, and the tests. It does not implement them.
+Approving this plan accepts these records:
 
----
+| ADR | Decision |
+|-----|----------|
+| [ADR-0004](../adrs/ADR-0004-task-folder-is-the-record.md) | The task record is a git folder. The default home is this repository. |
+| [ADR-0005](../adrs/ADR-0005-triage-eligibility.md) | Which issues are eligible, and the empty generic run. |
+| [ADR-0006](../adrs/ADR-0006-orphan-pull-request-links.md) | Orphan pull requests are nominated for a person to link. |
+| [ADR-0007](../adrs/ADR-0007-parallel-triage-claims.md) | Two runs that take the same issue. |
+| [ADR-0008](../adrs/ADR-0008-duplicate-issues.md) | Duplicate issues are closed with a reference to the older issue. |
+| [ADR-0009](../adrs/ADR-0009-automation-terraform.md) | The Cursor automation is Terraform in this repository. |
+| [ADR-0010](../adrs/ADR-0010-triage-tools.md) | Triage helpers are functions. The CLI calls them. A hosted MCP is a later adapter. |
 
-## 0. Decisions this plan locks
+Phase 1 triages one issue and sets one route. It does not open a pull request, create a branch, or start Design.
 
-These become [ADR-0004](../adrs/README.md) when this plan is accepted. The implementation pull request writes that ADR as Accepted. This pull request does not add the ADR file.
-
-| Topic | Decision |
-|-------|----------|
-| Who produces the prose | The hosted agent writes the note. The repository code checks the shape, writes the files, and moves `status.yaml`. The repository does not call a model. |
-| Note | `triage.md` in the task folder. Preamble plus five sections, in order: Summary, Affected areas, Risk, Suggested approach, Open questions. |
-| Risk | The agent picks `low`, `medium`, or `high` using the criteria in §6. The library checks that the token is one of those three and that a rationale is present. The library does not re-score the risk. |
-| Approval surface | One issue comment on the writable repository. Triage does not open a pull request. `github.projects_enabled` does not add a second surface. |
-| Approval phrase | A comment whose trimmed body is `Approve triage` or `Approve triage.` |
-| Revision phrase | A comment that is `Revise triage` plus the change to make. |
-| Other comments | While `approval` is `pending`, a comment that is neither phrase leaves the task unchanged. |
-| After approval | `approval: approved`, `stage` stays `triage`. That is the gate Design will read. This phase does not start Design, create a branch, or set `draft_pr_url`. |
-| Re-run | A second triage for the same issue number updates `triage.md` in the existing folder. |
-| Timeout | The caller invokes the block function. The function posts nothing itself until the CLI is told to post. It sets `stage: blocked`, leaves `approval` as it was, records one decision, one person who must answer, and exactly two choices, and writes one snapshot. A second call while already blocked writes nothing. |
-| Reply while blocked | Any non-empty reply clears `blocked`, restores `stage` to `blocked.waiting_stage`, and restarts triage with that reply. |
-| Credentials | Same rule as Phase 0. `GITHUB_TOKEN` or `GH_TOKEN` may be sent on a comment post. The value stays in the environment. The credential type stays a later ADR. |
-| Prompt path | `instances/<project>/agents/triage/prompt.md` when that file exists, otherwise `agents/triage/prompt.md`. |
+The agent is the package plus the model call. The package is part of the agent. This plan does not describe a second actor that "the code" performs beside the agent. A step that does not call a model says so.
 
 ---
 
-## 1. Intent
+## The task folder
 
-Triage reads one GitHub issue and writes a note a person can approve before any branch exists.
+The task folder is a directory of files, one per GitHub issue. The default place is this repository:
 
-The agent fills the note. A deterministic writer in this repo is what the tests exercise: given a note object and an existing task folder, it writes `triage.md`, records the approval request, and updates `status.yaml`. A later hosted run follows `agents/triage/prompt.md`, calls that writer, and stops.
+```text
+instances/<project>/tasks/<uuid>-<short-title>/
+```
 
-Phase 1 is done locally when the tests in §9 pass and a local run writes a complete note plus an approval-request snapshot. The hosted run is done when one issue event does the same write and stops until a person approves.
+Example: `instances/acme/tasks/550e8400-e29b-41d4-a716-446655440000-add-cart-validation/`.
 
----
+`status.yaml` stores the issue number, the route, the claim id, and, once Design exists, the branch name and the pull request URL. `triage.md` stores the triage note. Later phases write `design.md`, `implement.md`, and `review.md` in the same directory.
 
-## 2. What stays as Phase 0 left it
-
-- `init-task` remains the only creator of task folders, and it stays idempotent on `issue_number`.
-- Tests keep using a temporary root (`CLEARPATH_ROOT`) and the GitHub stand-in. They do not write this checkout's `instances/`.
-- The target checkout, when a hosted run attaches one, stays outside `instances/`.
-- `scripts/lib/branch.mjs` stays unused by triage. `branch` and `draft_pr_url` stay null.
-- Design, Implement, and Review prompts stay the Phase 0 placeholders.
-- No GitHub App and no webhook. Phase 1b is a hosted agent run a person or an existing automation starts. Delivery wiring remains the out-of-scope item in the [phase map](phase-map.md).
+The branch and the pull requests live on the target app. The folder stores their names and URLs. One issue keeps one folder. The spec pull request and the implementation pull request are recorded in that folder.
 
 ---
 
-## 3. Note shape
+## Package
 
-`writeTriage` replaces the task's `triage.md` with UTF-8 LF text and a trailing newline. Validation failure changes no file.
+The agent lives in `pkg/triage/`, as a Node library. `package.json` has `"type": "module"` and `"engines.node": ">=20"`, so these files are `.js` ES modules. Phase 0's `scripts/*.mjs` files stay where they are. `.mjs` was that phase's way of marking an ES module. It is not a different language. New agent files use `.js`.
 
-Preamble, then the five headings, in this order, at heading level 2. The headings are exact.
+```text
+pkg/triage/
+  index.js     the functions
+  tools.js     name, input fields, and function for each tool
+  cli.js       adapter: arguments in, JSON result out
+  select.js
+  claim.js
+  note.js
+  duplicates.js
+```
+
+ADR-0010 names the tools. `tools.js` is the list a hosted MCP server would wrap later. This phase does not run an MCP server. The CLI is the only adapter.
+
+| Tool | Result |
+|------|--------|
+| `issue_picker` | `{ "status": "picked", "issue_number": 123 }` or `{ "status": "none" }` |
+| `claim_issue` | `{ "status": "claimed", "claim_id": "<12 hex>", "task_folder": "<path>" }` or `{ "status": "lost" }` |
+| `load_issue_context` | The three pull-request lists, the other open issues, and the task folder fields |
+| `publish_triage` | The folder path, after the note, labels, and comment are written |
+| `janitor` | The issue numbers it closed |
+
+`claim_issue` includes the parallel check from ADR-0007. There is no separate validate tool. `publish_spec` is not a tool in this phase. Design opens the spec pull request later.
+
+```bash
+node pkg/triage/cli.js issue_picker --project <project>
+node pkg/triage/cli.js issue_picker --project <project> --issue-number 123
+node pkg/triage/cli.js claim_issue --project <project> --issue-number 123
+node pkg/triage/cli.js load_issue_context --project <project> --issue-number 123
+node pkg/triage/cli.js publish_triage --project <project> --issue-number 123 --note <file> [--post]
+node pkg/triage/cli.js janitor --project <project> [--post]
+```
+
+Stdout is the JSON result. A later MCP tool returns that same JSON for the same input.
+
+`npm test` runs the tests. It does not call a model. `npm run eval:triage` runs the evals and does call a model. The eval script is absent from CI.
+
+## Same package on a machine and in an automation
+
+A local run and a Cursor automation both use the files in a checkout of this repository. ADR-0009 is the decision.
+
+Cursor stores the automation's own prompt as a string. Terraform builds that string at apply time with `templatefile`, filling in the instance name. Cursor does not re-read a path from git on later runs, so that stored string is a short runner, `terraform/automations/triage/runner.md.tftpl`. It is not a copy of the agent prompt. A sketch of all three pieces is in `docs/examples/triage-minimal/`. The runner says:
+
+1. Run `node pkg/triage/cli.js issue_picker` for this project.
+2. When the JSON status is `none`, stop.
+3. Otherwise read `agents/triage/prompt.md` from this checkout and follow it for that issue number. That file tells the agent which CLI command to run next.
+
+### One cron tick
+
+Terraform does not upload the agent. Applying it saves the runner text, the cron, and the repository URL in Cursor. On a tick, Cursor starts a cloud agent and clones this repository at `git_branch`. The clone is a normal checkout: `pkg/triage/cli.js` and `agents/triage/prompt.md` are files on that machine. The cloud environment runs `npm install` before the agent starts, so the CLI can load its dependencies. `GH_TOKEN` is a secret on that environment. The CLI reads it the same way a local run does.
+
+The cloud agent has a shell. The runner text is what it is told to do first. It runs:
+
+```bash
+node pkg/triage/cli.js issue_picker --project <project>
+```
+
+That process is Node on the same machine. It calls `issue_picker` in `pkg/triage` and prints JSON. It exits. It does not call a model.
+
+- `{"status":"none"}` — the agent stops. It does not open `agents/triage/prompt.md`.
+- `{"status":"picked","issue_number":123}` — the agent opens `agents/triage/prompt.md` from the clone and follows it.
+
+That file is the only copy of the triage instructions. It tells the agent to run, in order, and to stop when a result says so:
+
+```bash
+node pkg/triage/cli.js claim_issue --project <project> --issue-number 123
+node pkg/triage/cli.js load_issue_context --project <project> --issue-number 123
+node pkg/triage/cli.js publish_triage --project <project> --issue-number 123 --note <file> --post
+```
+
+`claim_issue` returning `{"status":"lost"}` ends the run. Otherwise the agent reads the context JSON, writes the note, and runs `publish_triage`. Each command is one process. The model chooses the route between `load_issue_context` and `publish_triage`. The tools themselves stay in the package.
+
+A person on a laptop runs the same commands in a clone of the same branch. The cron is the only difference.
+
+```text
+terraform/automations/triage/
+  versions.tf    provider cursor/cursor
+  main.tf        one cursor_platform_workflow per instance
+  variables.tf
+  runner.md      the three steps above
+  example.tfvars
+```
+
+`instances/<project>/automation.tfvars` holds the instance name, the cron, this repository, `git_branch`, and enabled. `git_branch` defaults to `main`. Every instance on `main` gets the next merge of any agent on the next tick. That is one release channel, not a version number per agent. An instance that must stay still sets `git_branch` to a pin, such as the branch `release` or a tag `clearpath-v1`. The pin is the whole checkout. Triage and later agents are files in the same commit, so a pin cannot take a new triage while keeping an old design. Moving a pinned instance is a change to its tfvars and an apply. This phase does not publish an npm package.
+
+```bash
+terraform -chdir=terraform/automations/triage apply \
+  -var-file=../../instances/<project>/automation.tfvars
+```
+
+`CURSOR_TOKEN` is the provider credential, in the environment of the apply and nowhere in git. State is not committed.
+
+What updates when:
+
+| Change | What picks it up |
+|--------|------------------|
+| `pkg/triage/` or `agents/triage/prompt.md` merged to the configured branch | The next automation run, because it checks out that branch |
+| Cron, repository, branch, or `runner.md` | The next `terraform apply` |
+
+The checkout is this repository. A cron tick of one automation always starts one cloud agent. When `issue_picker` returns `none`, the runner stops and the run does not read `agents/triage/prompt.md`.
+
+### Base and instance
+
+The automation code is not copied into the instance. It lives once, at the ClearPath root. The instance holds the values that differ, and it may replace the prompt.
+
+```text
+pkg/triage/                         base. Tools. Every instance on this checkout runs these files.
+agents/triage/prompt.md             base. Model instructions.
+terraform/automations/triage/       base. The module and runner.md.
+
+instances/<project>/config.yaml     instance. App repository, GitHub Project URL, flags.
+instances/<project>/automation.tfvars
+                                    instance. Cron, enabled, git_branch, instance name.
+instances/<project>/agents/triage/prompt.md
+                                    optional. When this file exists, the run follows it
+                                    instead of agents/triage/prompt.md.
+```
+
+`init-instance` does not copy `pkg/triage` or `terraform/automations/triage/` into the instance. ADR-0002 already covers the optional prompt file. `automation.tfvars` is the same kind of file as `config.yaml`: values for this app, no workflow source.
+
+A run still checks out the ClearPath root. `--project acme` selects `instances/acme/`. The tools and the runner come from the base folders on that checkout.
+
+### One automation per instance
+
+The module is shared. The Cursor automation is not. `main.tf` has one `cursor_platform_workflow` for each instance that has an `automation.tfvars`. Acme and Medusa are two automations. They share `runner.md` and they share the ClearPath checkout. Each one passes its own instance name:
+
+```bash
+node pkg/triage/cli.js issue_picker --project acme
+```
+
+`--project acme` is the folder `instances/acme/`. It is not a GitHub URL. The agent reads `instances/acme/config.yaml` and uses the URLs written there.
+
+| Setting | What it is |
+|---------|------------|
+| `--project` | The instance folder name in this repository |
+| `instance.repo_url` | The git repository that holds this instance. For the default layout, `https://github.com/tsahiduek/clearpath` |
+| `target.repo_url` | The app repository whose issues are triaged. For the Medusa example, `https://github.com/tsahiduek/medusa` |
+| `github.project_url` | A GitHub Project URL. Used only when `github.projects_enabled` is true. The picker lists open issues that are items on that project. Columns are ignored |
+| `GH_TOKEN` | A secret on that automation's cloud environment. It is not in git and not in the tfvars |
+
+`GH_TOKEN` must be able to read and write issues on `target.repo_url`: list issues, list pull requests, add and remove labels, comment, and close. When `github.projects_enabled` is true, the same token must be able to read items on `github.project_url`. When that flag is false, the picker lists open issues in `target.repo_url` and the token does not need a project.
+
+Cursor's own GitHub connection clones this ClearPath repository. That connection is separate from `GH_TOKEN`. A new instance runs locally as soon as its `config.yaml` exists. It gets a schedule only after `terraform apply` with its tfvars, and only if its `GH_TOKEN` can reach its app repository.
+
+---
+
+## When generic mode finds nothing
+
+Generic mode means `issue_picker` was run without `--issue-number`.
+
+The agent loads the eligible issues. The list is empty. The agent prints `none` and exits 0. It does not create a task folder. It does not add a label. It does not call a model.
+
+That exit is the whole behavior for an empty list. The tests assert the exit status, the output `none`, and that no model client was invoked.
+
+---
+
+## Which issue
+
+ADR-0005 is the decision. The behavior is:
+
+An open issue is eligible when it has neither `clearpath:working` nor a `clearpath:c-*` label, and either it has no `clearpath:` label or it has `clearpath:ready-for-triage`.
+
+`clearpath:ready-for-triage` is how a person, or a later agent, sends an issue back to triage, including an issue that already has another `clearpath:` label. A step that runs before triage uses the same label to hand an issue over. The agent removes `clearpath:ready-for-triage` when it finishes a route.
+
+The agent sorts by oldest `created_at`, then lowest issue number, and takes the first. With `github.projects_enabled: true` it reads open issues that are items on `github.project_url`. It ignores project columns. With `github.projects_enabled: false` it reads open issues in the target app repository.
+
+`--issue-number 123` triages issue 123 even when it already has `clearpath:` labels. The claim steps below still run.
+
+## Two runs, one issue
+
+ADR-0007 is the decision.
+
+1. The agent generates 12 hex characters.
+2. The agent adds `clearpath:c-<id>`.
+3. The agent reads the labels. If another `clearpath:c-*` label is present, the agent removes its own claim label and exits 0. It does not add `clearpath:working`. It does not call a model.
+4. The agent adds `clearpath:working`, writes `claim_id` into `status.yaml`, and creates the task folder through `init-task` when the folder is missing.
+5. Immediately before the model call, the agent reads the labels again. Another claim label means the agent removes `clearpath:c-<id>` and `clearpath:working`, and exits 0 with no model call.
+
+A finished route removes `clearpath:working` and `clearpath:c-<id>`.
+
+A git push of `claim_id` would be a stronger compare-and-swap. It needs both runs to push the record repository. This phase uses the labels, which both runs can see without that push. A stale read can still hide the other claim. The second read is there to shrink that window. There is no lock service and no waiting.
+
+---
+
+## Routes
+
+The agent calls a model once it holds the only claim. The model fills the note. The agent then checks the note, writes `triage.md`, sets the labels, and posts one comment when `--post` is set. A failed check writes nothing and changes no label except the claim cleanup on exit.
+
+The route is one of `needs_info`, `already_resolved`, `spec`, or `duplicate`.
+
+```text
+needs_info
+  The agent writes the questions in the note.
+  The agent adds clearpath:needs-info.
+  The agent removes clearpath:working, clearpath:c-<id>, and clearpath:ready-for-triage.
+  The agent comments on the issue with the questions.
+  The issue stays open. The task folder stays.
+  A person or an agent adds clearpath:ready-for-triage to send it back.
+  Five days after clearpath:needs-info was added, the agent janitor comments once and closes the issue, unless clearpath:ready-for-triage is present.
+
+already_resolved
+  The default branch already behaves as the issue asks, or a merged pull request or a default-branch commit that mentions this issue brought that behavior in.
+  The agent writes the file path or the merged URL in the note.
+  The agent adds clearpath:already-resolved, removes the claim labels and clearpath:ready-for-triage, comments with the evidence, and closes the issue.
+  The task folder stays. stage becomes done.
+  An open pull request is not evidence. The route is then spec, and the note names that pull request.
+
+spec
+  The issue needs a design.
+  The agent adds clearpath:spec, removes the claim labels and clearpath:ready-for-triage, and comments.
+  The comment says Design will open one draft spec pull request.
+  The agent does not open that pull request and does not create a branch.
+  Design, later, revises the draft from review comments. A person approves that pull request.
+  When it merges, Design adds clearpath:fast-track, meaning implementation may start.
+
+duplicate
+  This issue asks for the same change as an older open issue.
+  The agent writes the evidence and the older issue number.
+  The agent adds clearpath:duplicate, removes the claim labels and clearpath:ready-for-triage, comments "Duplicate of #<older>", and closes this issue.
+  The older issue stays open. The agent does not start a spec.
+```
+
+`needs_info` has at least one question. `spec` has a suggested approach. `already_resolved` has resolution evidence and no nominated pull request. `duplicate` has `duplicate_of` set to an older issue from the list the agent loaded. Any other combination makes the agent write nothing.
+
+When this issue is the older one, the agent closes each newer open duplicate with `Duplicate of #<this issue>`, then sets `needs_info`, `already_resolved`, or `spec` on this issue.
+
+### Already shipped, and open pull requests
+
+The agent gathers three lists itself, with no model call, and writes them to `artifacts/resolution-context.json` for the model step to read.
+
+A mention is `#<this issue number>`, the issue URL, or a closing word (`close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`, `resolved`) followed by that number or URL.
+
+| List | What the agent puts in it | What it is for |
+|------|---------------------------|----------------|
+| `landed` | Merged pull requests that mention this issue, and commits on the default branch whose message mentions this issue. At most 30 of each, newest first. | Evidence that the work has shipped. |
+| `open_linked` | Open pull requests that mention this issue. | Work in progress. The note names them. They do not make the route `already_resolved`. |
+| `open_unlinked` | Open pull requests that mention no issue. At most the 30 most recently updated. | Link nominations. ADR-0006. |
+
+The agent also reads a checkout of the default branch when one is attached. That checkout is how a behavior can be recognized when the commit message never mentioned the issue.
+
+The agent accepts `already_resolved` only when the evidence cites a file on that checkout's file list, or a URL in `landed`, and cites no open pull request. The agent copies `open_linked` into the top of `triage.md` as `Open linked pull requests:`.
+
+### Orphan pull requests
+
+ADR-0006. Each nomination is a URL from `open_unlinked` plus a short paragraph: what the pull request changes, and why it might be this issue. The agent rejects any other URL. The comment asks a person to reply with the pull request numbers to link. The agent does not create the link.
+
+### Duplicates
+
+ADR-0008. The agent loads the other open issues (number, title, `created_at`, body) with no model call. The model names duplicates from that list. The agent rejects a number that was not loaded.
+
+### Risk level
+
+The agent sets `low`, `medium`, or `high`, and writes a reason. The agent rejects a note whose level is any other word, or whose reason is empty. The agent does not compute the level with a second model call. The level is part of the same note.
+
+| Level | When the agent uses it |
+|-------|------------------------|
+| `low` | Docs, tests, or copy. No user-visible behavior change. The affected areas are named. |
+| `medium` | A behavior change inside one area of the repository. Reverting that change restores the old behavior. |
+| `high` | Auth, data loss, a public API, or a migration that cannot be reverted by restoring the old code. Also used when the agent cannot name a concrete area. |
+
+This phase targets a monorepo. The risk level does not have a case for work that spans repositories.
+
+An area the agent cannot name is written `unknown — <why>`, and the level is `high`. A label such as `bug` does not set the level.
+
+### Needs-info janitor
+
+```bash
+node pkg/triage/cli.js janitor --project <project> [--post]
+```
+
+`janitor` is a tool in `tools.js`. A schedule runs it. The model does not.
+
+The agent lists open issues labeled `clearpath:needs-info` whose label is at least `github.needs_info_close_days` days old (default 5). It skips any issue that also has `clearpath:ready-for-triage`. For each remaining issue it comments once, closes the issue, and sets `stage: done` in the task folder when the folder exists. It does not delete the folder. It does not call a model. A second run finds the issue closed and does not comment again.
+
+```markdown
+## Triage: closed, no answer
+
+This issue had the label clearpath:needs-info for 5 days.
+clearpath:ready-for-triage was not added.
+ClearPath is closing it. The task record stays.
+```
+
+---
+
+## Note
+
+The agent replaces `triage.md` with UTF-8 LF text and a trailing newline. A failed check changes no file.
 
 ```markdown
 # Triage
@@ -64,6 +335,12 @@ Preamble, then the five headings, in this order, at heading level 2. The heading
 Issue: https://github.com/example/acme/issues/123
 Title: Add cart validation
 Labels: bug
+Design pull request: none
+Open linked pull requests: none
+
+## Route
+
+spec
 
 ## Summary
 
@@ -72,390 +349,174 @@ Reject a cart whose quantity is below one, and cover that rule with a test.
 ## Affected areas
 
 - cart validation in the target app — the quantity check
-- the cart unit tests — the new case
 
 ## Risk
 
 medium
 
-The change rejects a cart the app currently accepts. It stays inside one validation path and can be reverted by restoring that check.
+The change rejects a cart the app currently accepts. It stays inside one validation path.
 
 ## Suggested approach
 
-Add the quantity check beside the existing cart validators and add one test for quantity zero. Leave pricing and checkout untouched.
+Add the quantity check beside the existing cart validators and add one test for quantity zero.
 
 ## Open questions
 
-- Should a missing quantity fail the same way as quantity zero?
-```
+None.
 
-Rules the writer enforces:
+## Proposed pull request links
+
+None.
+
+## Duplicates closed
+
+None.
+```
 
 | Field | Rule |
 |-------|------|
-| Title | Non-empty string. Stored in the preamble. The task's `short_title` is not reused as the title. |
-| Labels | Array of strings from the issue. Empty renders `Labels: none`. |
-| Issue URL | Taken from the task's `status.yaml`, not from the note. |
-| Summary | Non-empty string. |
-| Affected areas | At least one non-empty string. Each string becomes a bullet. The writer does not check that a path exists. |
-| Risk | `low`, `medium`, or `high`. |
-| Risk rationale | Non-empty string, placed under the risk token. |
-| Suggested approach | Non-empty string. |
-| Open questions | Array of strings. Empty renders the single line `None.` |
+| Route | `needs_info`, `already_resolved`, `spec`, or `duplicate`. |
+| Summary | Non-empty. |
+| Affected areas | At least one entry for `spec` and `already_resolved`. Empty renders `None.` for `needs_info` and `duplicate`. |
+| Risk level | `low`, `medium`, or `high`, then a non-empty reason. |
+| Suggested approach | Non-empty for `spec`. Empty renders `None.` for the other routes. |
+| Open questions | At least one for `needs_info`. Empty renders `None.` |
+| Resolution evidence | Required for `already_resolved`, placed after Summary. The other routes omit the heading. |
+| Proposed pull request links | URLs from `open_unlinked` only. Empty renders `None.` |
+| Duplicates closed | Newer issues this run closed. Empty renders `None.` |
+| `duplicate_of` | Required for route `duplicate`. An older issue number from the loaded list. Rendered in Summary's following section `Duplicate of`. |
+| Design pull request | Copied from `status.yaml` by the agent. The model does not supply it. |
+| Open linked pull requests | Copied from `open_linked` by the agent. |
 
-`design.md`, `implement.md`, and `review.md` are not rewritten.
+Heading order for `spec` and `needs_info`: Route, Summary, Affected areas, Risk, Suggested approach, Open questions, Proposed pull request links, Duplicates closed.
 
-The approval snapshot is a separate file under `approvals/`. Its name uses a colon-free timestamp so it is a legal filename: `20261203T035300Z-triage-request.md`. Kinds: `request`, `approved`, `revision`, `timeout`, `unblock`. The file records the kind, the UTC timestamp, the issue URL, and the comment body.
+`already_resolved` inserts Resolution evidence after Summary. `duplicate` inserts `Duplicate of` after Summary and omits Resolution evidence.
 
----
+A manual re-run keeps the folder, the UUID, `design.md`, `implement.md`, `review.md`, `branch`, and `draft_pr_url`. When `draft_pr_url` is set, the agent copies it into `Design pull request:` and the comment says this run did not open another pull request.
 
-## 4. Status transitions
+### Comments
 
-`init-task` gains two fields, both null on create:
+`--post` sends the comment. Without `--post`, the agent writes the files and prints the folder path.
 
-```yaml
-approval_requested_at: null
-blocked:
-  reason: null
-  decision: null
-  who_must_answer: null
-  choices: null
-  waiting_stage: null
-```
+Needs info: the questions, plus "Add the label clearpath:ready-for-triage to send this issue back to triage. After 5 days without that label, ClearPath closes the issue."
 
-`waiting_stage` is how a later reply knows which stage to restore. Phase 1 only ever stores `triage` there. `approval_requested_at` is the start of the wait. `updated_at` is not the start of the wait, because a later status write would move it.
+Already resolved: the evidence, plus "ClearPath is closing this issue. The task record stays."
 
-Every successful status write sets `updated_at` and leaves `created_at` as it was. `branch` and `draft_pr_url` stay null on every path in this phase.
+Spec: "Design will open one draft spec pull request. This run did not open a pull request." Then the nominations, or `Proposed pull request links: none.` The comment asks for the pull request numbers to link and says this run does not create the link.
 
-| Call | From | Writes |
-|------|------|--------|
-| `writeTriage` | `approval` is `pending` or `changes_requested`, and `stage` is `triage` | Replaces `triage.md`. Sets `approval: pending`, `approval_requested_at` to now, and a `request` snapshot. |
-| `approveTriage` | `stage` is `triage` and `approval` is `pending`, comment is the approval phrase | Sets `approval: approved`. Writes an `approved` snapshot. `stage` stays `triage`. |
-| `recordRevision` | `stage` is `triage` and `approval` is `pending`, comment is the revision phrase | Sets `approval: changes_requested`. Does not change `triage.md`. Writes a `revision` snapshot. The following `writeTriage` returns `approval` to `pending`. |
-| `blockTriageForTimeout` | `approval` is `pending`, a request timestamp exists, and the wait has elapsed | Sets `stage: blocked`, copies the current stage into `waiting_stage`, fills `blocked.reason`, `blocked.decision`, `blocked.who_must_answer`, and `blocked.choices` with exactly two strings. Leaves `approval` as it was. Writes one `timeout` snapshot. |
-| `unblockTriage` | `stage` is `blocked` and the comment is non-empty | Clears every `blocked.*` field to null, sets `stage` from `waiting_stage`, and writes an `unblock` snapshot. |
-
-Refusals, which change nothing:
-
-- `writeTriage` when `stage` is `blocked`, when `approval` is `approved`, or when no task exists for the issue number.
-- `approveTriage` when the comment is not the approval phrase, or when `approval` is already `approved`. A second approve of an already approved task exits 0 and writes no second snapshot.
-- `recordRevision` when the revision text is empty.
-- `blockTriageForTimeout` when no approval request is waiting, when the wait has not elapsed, or when `approval` is `approved`.
-- `blockTriageForTimeout` when the task is already blocked: exit 0, no second snapshot, no second comment.
-- `unblockTriage` when `stage` is not `blocked`.
-
-Elapsed means `now` is at or after `approval_requested_at` plus `github.approval_timeout_hours` from the instance config. A missing timeout uses 72. A non-positive timeout is an error. The library does not sleep and does not schedule a retry.
-
-Blocked fields use these values:
-
-| Field | Value |
-|-------|--------|
-| `reason` | `Approval timeout of <hours> hours passed with approval still pending.` |
-| `decision` | `Whether to approve the triage written for this issue.` |
-| `who_must_answer` | `A person who can comment on this issue.` |
-| `choices` | `Approve triage`, then `Revise triage` |
-| `waiting_stage` | `triage` |
-
-A reply that is `Approve triage` unblocks and approves in one call. A reply that is `Revise triage` plus text unblocks, sets `approval: changes_requested`, and returns that text for the next `writeTriage`. Any other non-empty reply unblocks, sets `approval: changes_requested`, and uses the whole comment as the revision text.
-
-The caller decides which comments are from a person. The library treats the body it is given as that comment. The prompt tells the agent to ignore comments it posted itself.
+Duplicate: `Duplicate of #<older>.` ClearPath is closing this issue. The earlier issue stays open.
 
 ---
 
-## 5. Comment bodies
+## Status file
 
-Approval request, posted after a successful `writeTriage` when the CLI is given `--post`:
+`init-task` adds `route: null` and `claim_id: null`.
 
-```markdown
-## Triage approval
+| After | `stage` | `route` | Issue on GitHub |
+|-------|---------|---------|-----------------|
+| `needs_info` | `needs_info` | `needs_info` | Open, `clearpath:needs-info` |
+| Janitor closes it | `done` | `needs_info` | Closed |
+| `already_resolved` | `done` | `already_resolved` | Closed, `clearpath:already-resolved` |
+| `spec` | `triage` | `spec` | Open, `clearpath:spec` |
+| `duplicate` | `done` | `duplicate` | Closed, `clearpath:duplicate` |
 
-Decision: approve this triage, or send it back with a revision.
-Who must answer: a person who can comment on this issue.
-
-Reply with one of these lines:
-
-- `Approve triage`
-- `Revise triage` followed by what to change
-
-Full note:
-
-<triage.md contents>
-```
-
-Timeout comment:
-
-```markdown
-## Triage blocked
-
-Decision: whether to approve the triage written for this issue.
-Who must answer: a person who can comment on this issue.
-This wait passed the approval timeout. One comment, then the task stops.
-
-Choices:
-
-1. Approve triage
-2. Revise triage
-```
-
-`parseApprovalComment` is case-sensitive.
-
-- Trimmed body `Approve triage` or `Approve triage.` returns approve.
-- Trimmed body `Revise triage` plus either a space or a newline, with non-empty text after that, returns revise and that text.
-- Anything else returns neither.
-
-Posting uses `POST /repos/{owner}/{repo}/issues/{issue_number}/comments` on the API base Phase 0 already uses (`CLEARPATH_GITHUB_API_BASE`, otherwise `https://api.github.com`). The owner and repo come from the task's `issue_url`, and they must match `target.fork_url`. A mismatch writes nothing and posts nothing.
-
-`--post` runs only after the files are written. A failed post leaves the files in place and exits non-zero. A later run may post again. Phase 1 does not deduplicate GitHub comments.
-
-Without `--post`, the CLI writes the files and prints the task path. Tests read the snapshot. Local runs do not post.
+`branch` and `draft_pr_url` stay as they were. On a new task they are null.
 
 ---
 
-## 6. Risk levels
+## Prompt
 
-The prompt carries these criteria. The writer stores the token and the rationale.
+Implementation replaces `agents/triage/prompt.md`. Until then the file stays the Phase 0 placeholder. The prompt is the model step only. Eligibility, the empty exit, the claim, the list gathering, and the note check are `pkg/triage`.
 
-| Level | When the agent uses it |
-|-------|------------------------|
-| `low` | Docs, tests, or copy. No user-visible behavior change. The affected areas are named. |
-| `medium` | A behavior change inside one area, reversible by reverting that change. |
-| `high` | Auth, data loss, a public API, more than one repository, or an irreversible migration. Also used when the agent cannot name a concrete area. |
+The prompt says: you have one issue number; do not pick another; set one route; cite `landed` or a default-branch file for `already_resolved`; do not treat an open pull request as shipped; nominate only `open_unlinked` URLs; close this issue as `duplicate` only of an older issue from the loaded list; do not open a pull request; do not create a branch; do not edit `design.md`, `implement.md`, or `review.md`; do not clear `branch` or `draft_pr_url`; do not add `clearpath:fast-track`.
 
-An unknown area is written as `unknown — <why>` and the risk is `high`. Labels are hints. A label does not set the level by itself.
+An instance may replace the file with `instances/<project>/agents/triage/prompt.md`. The tests check the platform file.
 
 ---
 
-## 7. Library and CLI
+## Tests
 
-New modules, same style as `scripts/lib/init-task.mjs`: Node ESM, `yaml`, `ClearPathError`, `clearpathRoot()`.
+`tests/triage.test.js`, on a temporary root, after `init-instance`. No model.
 
-`scripts/lib/triage.mjs` exports:
+1. Of three open issues, the oldest with no `clearpath:` label is chosen. An issue labeled `bug` is eligible. An issue labeled `clearpath:spec` is not, unless it also has `clearpath:ready-for-triage`.
+2. An issue with `clearpath:working` or `clearpath:c-*` is not chosen, even with `clearpath:ready-for-triage`.
+3. The chosen issue receives `clearpath:c-<id>` before `clearpath:working`.
+4. A second select returns the next oldest issue.
+5. An empty eligible list prints `none`, exits 0, creates no folder, and records no model call.
+6. `--issue-number 123` returns 123 even when it has `clearpath:spec`, and does not create a second folder.
+7. With `github.projects_enabled: true`, an issue off `github.project_url` is not chosen.
+8. A `spec` note becomes `triage.md` with the headings in order, in that task's folder. `route` is `spec`, `stage` stays `triage`, `branch` and `draft_pr_url` stay null, and the labels are `clearpath:spec` without the claim labels or `clearpath:ready-for-triage`.
+9. A second write for the same issue updates `triage.md` and does not create a folder.
+10. `needs_info` with no question writes nothing.
+11. `already_resolved` with a nomination writes nothing.
+12. `already_resolved` that cites a file on the supplied file list, or a URL in `landed`, sets `stage: done` and closes.
+13. `already_resolved` that cites only an open pull request writes nothing.
+14. A nomination URL outside `open_unlinked` writes nothing.
+15. `duplicate` of an older loaded issue closes this issue and comments `Duplicate of #<older>`.
+16. `duplicate` of a number that was not loaded writes nothing.
+17. On the older issue, a listed newer duplicate is closed with `Duplicate of #<this>`.
+18. A write leaves `design.md` unchanged and keeps an existing `draft_pr_url`.
+19. `--post` sends one comment. A failed post leaves `triage.md` in place and exits non-zero.
+20. After this run adds its claim label, a read that shows a second `clearpath:c-*` label makes this run remove only its own claim label, leave `clearpath:working` unset, exit 0, and record no model call.
+21. The janitor closes a 5-day `clearpath:needs-info` issue and skips one that also has `clearpath:ready-for-triage`. A second run does not comment again.
+22. The platform prompt contains the four route names, the open-pull-request rule, and the instruction not to open a pull request.
+23. `record.kind` other than `git`, or `record.home` other than `central`, exits with an error that names the field, before any write.
 
-- `writeTriage({ root, project, issueNumber, note, now })`
-- `approveTriage({ root, project, issueNumber, commentBody, now })`
-- `recordRevision({ root, project, issueNumber, commentBody, now })`
-- `blockTriageForTimeout({ root, project, issueNumber, now })`
-- `unblockTriage({ root, project, issueNumber, commentBody, now })`
-- `renderTriageMarkdown(note, { issueUrl })`
-- `renderApprovalRequest(markdown)`
-- `renderTimeoutComment({ timeoutHours })`
-- `parseApprovalComment(body)`
+## Evals
 
-`scripts/lib/github.mjs` gains `postIssueComment({ repoUrl, issueNumber, body, fetchImpl, env })`, using the token header `fetchDefaultBranch` already uses.
+`evals/triage/cases/` holds fixtures: issue title and body, the three pull-request lists, a file list, and the other open issues. Each fixture names the expected route.
 
-`scripts/triage.mjs` is the CLI. `package.json` gains `"triage": "node scripts/triage.mjs"`.
+`npm run eval:triage` sends each fixture through the triage prompt and compares the route. It is not part of `npm test` and it does not run in CI.
 
-```bash
-node scripts/triage.mjs write \
-  --project <project> \
-  --issue-number 123 \
-  --note note.json \
-  [--post]
+The set includes:
 
-node scripts/triage.mjs approve \
-  --project <project> \
-  --issue-number 123 \
-  --comment-body "Approve triage"
+- a duplicate of an older issue
+- a missing fact that must be `needs_info`
+- a default-branch file that already has the behavior (`already_resolved`)
+- a change that needs a spec
+- an open pull request that contains the behavior and is not merged, which must not be `already_resolved`
 
-node scripts/triage.mjs revise \
-  --project <project> \
-  --issue-number 123 \
-  --comment-body "Revise triage Cover quantity zero."
-
-node scripts/triage.mjs timeout \
-  --project <project> \
-  --issue-number 123 \
-  [--post]
-
-node scripts/triage.mjs unblock \
-  --project <project> \
-  --issue-number 123 \
-  --comment-body "Approve triage"
-```
-
-`revise` calls `recordRevision`. The agent then calls `write` with the updated note. One command does not hide the `changes_requested` state.
-
-`note.json`:
-
-```json
-{
-  "title": "Add cart validation",
-  "labels": ["bug"],
-  "summary": "Reject a cart whose quantity is below one, and cover that rule with a test.",
-  "affected_areas": [
-    "cart validation in the target app — the quantity check",
-    "the cart unit tests — the new case"
-  ],
-  "risk": "medium",
-  "risk_rationale": "The change rejects a cart the app currently accepts. It stays inside one validation path and can be reverted by restoring that check.",
-  "suggested_approach": "Add the quantity check beside the existing cart validators and add one test for quantity zero. Leave pricing and checkout untouched.",
-  "open_questions": [
-    "Should a missing quantity fail the same way as quantity zero?"
-  ]
-}
-```
-
-The CLI reads the note from a file so the prose is not a shell argument. The hosted agent writes that file under the task's `artifacts/` and passes the path. `artifacts/` is scratch for the run. `triage.md` remains the deliverable.
+An eval fails when the route differs, when `already_resolved` cites an open pull request, or when `duplicate_of` is an issue number outside the fixture.
 
 ---
 
-## 8. Prompt
+## Docs and template updates in the implementation
 
-Implementation replaces `agents/triage/prompt.md` with the following. Until that pull request, the file stays the Phase 0 placeholder.
+- Add `github.project_url`, `github.needs_info_close_days`, `record.kind: git`, and `record.home: central` to the instance config template.
+- Add `route` and `claim_id` to `templates/task/status.yaml`.
+- Replace `agents/triage/prompt.md`.
+- Point the phase map at this plan.
+- Mark ADR-0004 through ADR-0010 Accepted.
+- Add `terraform/automations/triage/` and `instances/<project>/automation.tfvars` from the example file. Do not commit a token or a state file.
+- In `docs/hosted-agents.md`, say a person or a schedule runs `pkg/triage`. Phase 0's "no poller" sentence then describes Phase 0 only.
 
-```markdown
-# Triage
+## Implementation checklist (after this plan is approved)
 
-You are the ClearPath triage stage for one GitHub issue. Write the triage note and request approval. Then stop.
-
-Read `instances/<project>/agents/triage/prompt.md` when that file exists. Otherwise follow this file.
-
-## Inputs
-
-- The issue title, body, and labels.
-- `instances/<project>/config.yaml`.
-- The task folder from `init-task`. Run `npm run init:task` first. A duplicate issue number exits 0 and keeps the existing folder.
-
-The writable repository may be checked out beside this repo. Use it to name affected areas. Do not put that checkout under `instances/`. Do not push. The upstream URL is a reference.
-
-## Write the note
-
-Fill a note JSON file in the task's `artifacts/` directory:
-
-- summary: one paragraph
-- affected_areas: at least one bullet naming a path or area and why it is in scope
-- risk: `low`, `medium`, or `high`
-- risk_rationale: why that level fits
-- suggested_approach: the change you recommend, and what you would leave alone
-- open_questions: what a person still needs to answer; an empty list when nothing is open
-- title and labels copied from the issue
-
-Risk levels:
-
-- low — docs, tests, or copy, with no user-visible behavior change, and the areas are named
-- medium — a behavior change inside one area, reversible by reverting that change
-- high — auth, data loss, a public API, more than one repository, or an irreversible migration
-
-When you cannot name a concrete area, use `unknown — <why>` and set risk to high. Labels are hints. A label does not set the level by itself.
-
-Run:
-
-    node scripts/triage.mjs write --project <project> --issue-number <n> --note <artifacts>/note.json --post
-
-`--post` comments on the issue recorded in the task. The comment asks a person to reply `Approve triage` or `Revise triage` followed by what to change.
-
-## Then stop
-
-Leave `branch` and `draft_pr_url` null. Leave `stage` at `triage`. Do not open a pull request. Do not start Design, Implement, or Review. Do not change product code. Do not commit tokens.
-
-## Revision
-
-A comment that starts with `Revise triage` restarts this stage. Run `node scripts/triage.mjs revise` with that comment, rewrite the note, then run `write` again and post. Ignore comments you posted yourself. A comment that is neither `Approve triage` nor `Revise triage` leaves a pending task unchanged.
-
-## Approval
-
-`Approve triage` is the only approval. Run `node scripts/triage.mjs approve` with that comment. Approval sets `approval: approved` and leaves `stage` at `triage`. Design starts from that state in a later phase. Do not start it here.
-
-## Timeout
-
-When the approval wait exceeds `github.approval_timeout_hours`, run `node scripts/triage.mjs timeout --post` once. That sets `stage: blocked`, records the decision, who must answer, and the two choices, and stops. Do not post a second timeout comment. Do not delete the task folder.
-
-A later reply clears `blocked`. Run `node scripts/triage.mjs unblock` with that reply, then continue triage with the reply as the new context.
-```
-
-An instance override replaces this whole file. The platform file is the contract the tests check. An override is that team's responsibility.
-
----
-
-## 9. Tests
-
-`tests/triage.test.js`, on a temporary root, after `init-instance` and `init-task` the way `tests/init-task.test.js` already runs them. Assert file contents and `status.yaml`. Do not require a live model or a live GitHub comment.
-
-The issue and the system plan require these:
-
-1. A note object becomes `triage.md` with the preamble and the five headings in order.
-2. The file is `instances/<project>/tasks/<folder>/triage.md` for the task whose `issue_number` matches.
-3. After the write, `stage` is `triage`, `approval` is `pending`, `branch` is null, `draft_pr_url` is null, and `blocked.*` is null.
-4. A second write for the same issue updates that file and does not create a folder.
-5. The timeout path sets `stage: blocked`, one decision, one person who must answer, and exactly two choices, and leaves the folder in place. `approval` stays `pending`. `branch` stays null.
-6. `Approve triage` sets `approval: approved` and leaves `stage` at `triage`.
-
-Also cover:
-
-7. `Revise triage Cover quantity zero.` sets `approval: changes_requested` and leaves `triage.md` bytes unchanged until the following write, which sets `approval` back to `pending` and updates the summary.
-8. A comment that says `looks good` while pending changes nothing.
-9. An empty summary, an empty affected-areas list, an unknown risk token, or an empty revision leaves every file unchanged.
-10. An empty open-questions list renders `None.`
-11. `writeTriage` is refused when the task is blocked or already approved.
-12. A second approve exits 0 and does not add a snapshot.
-13. Timeout before `approval_requested_at` plus the configured hours is refused. Timeout after that hour count blocks. The test uses a fixed `now`.
-14. A second timeout returns success and does not add a snapshot.
-15. Unblock with `Approve triage` clears `blocked.*`, sets `stage: triage`, and sets `approval: approved`.
-16. Unblock with other text clears `blocked.*` and sets `approval: changes_requested`.
-17. The request snapshot and the timeout snapshot contain the decision, who must answer, and both phrases.
-18. `design.md` bytes survive a write.
-19. Posting is refused when the issue URL's repository differs from `target.fork_url`. The test uses the GitHub stand-in and records one POST when they match.
-20. A failed POST after a successful write leaves `triage.md` in place and returns a non-zero CLI status.
-21. `agents/triage/prompt.md` in this repo contains the five headings, `Approve triage`, `Revise triage`, `unknown —`, and the instruction to leave `branch` null. `resolveStagePrompt` already prefers an instance file; keep that test.
-
-`tests/init-task.test.js` gains assertions that new tasks store `approval_requested_at: null` and `blocked.waiting_stage: null`.
-
----
-
-## 10. Hosted run (1b)
-
-One hosted agent run per GitHub issue event on the writable repository. The run's workspace is this repo.
-
-1. Read the issue title, body, and labels for that event only.
-2. Run `init-task`. A duplicate event finds the folder and continues in it.
-3. Read `instances/<project>/config.yaml`.
-4. Follow the resolved triage prompt.
-5. Write the note, post the approval request, and stop.
-
-The run may attach the writable repository as a second checkout. That checkout is never placed under `instances/`. Pushes wait for Design. The approval comment is the only write to the target in this phase.
-
-A duplicate event that finds `approval: pending` may rewrite the note. A duplicate event that finds `approval: approved` stops. A duplicate event that finds `stage: blocked` stops until a person replies.
-
----
-
-## 11. Docs and template updates in the implementation
-
-- Replace `agents/triage/prompt.md` with §8.
-- Note in `agents/README.md` that triage is the Phase 1 prompt and the other stages are still placeholders.
-- Add `approval_requested_at` and `blocked.waiting_stage` to `templates/task/status.yaml` and to the object `init-task` writes.
-- Document the `triage` script in the README.
-- Point the phase map's Phase 1 row at this plan and, once the code lands, at the tests.
-- Add ADR-0004, Accepted, covering the note shape, the three risk tokens, and the two comment phrases.
-- Leave `docs/hosted-agents.md` as the timeout contract. Phase 1 implements it for triage only.
-
----
-
-## 12. Implementation checklist (after this plan is approved)
-
-1. Add the failing tests in §9.
-2. Add `scripts/lib/triage.mjs`, `postIssueComment`, and `scripts/triage.mjs`.
-3. Extend `init-task` and the task template with the two new fields.
+1. Add the failing tests above.
+2. Add `pkg/triage` and the `triage` npm script. Leave Phase 0 files in `scripts/`.
+3. Extend `init-task` with `route` and `claim_id`.
 4. Replace the triage prompt.
-5. Write ADR-0004.
-6. Update the README, the phase map, and `agents/README.md`.
-7. `npm test` passes. Tests still do not write this checkout's `instances/`.
+5. Add `evals/triage` and `npm run eval:triage`.
+6. Add `terraform/automations/triage/`. Leave apply to the person who holds `CURSOR_TOKEN`.
+7. Mark ADR-0004 through ADR-0010 Accepted.
+8. `npm test` passes and does not call a model. Tests do not write this checkout's `instances/`.
 
-The hosted run is a follow-up that uses that prompt against one real issue. It is not required for the implementation pull request to merge, and it does not add a GitHub App.
+Applying the Terraform needs a Cursor credential and is done by that person. It does not add a GitHub App.
 
----
+## Out of scope
 
-## 13. Out of scope
-
-- Design, Implement, and Review behavior, including creating `clearpath/<project>/<short-title>` and opening a draft pull request.
-- A model call, a model choice, or a prompt-evaluation harness inside this repository.
-- GitHub App or webhook delivery.
-- Choosing the credential type for push and pull request.
-- Cloning the target into this repo, pushing to upstream, posting to a project board, and merging.
-- Deduplicating GitHub comments after a timed-out POST.
-- Phase 5.
-
----
+- Opening the draft spec pull request, creating the branch, merging it, and adding `clearpath:fast-track`.
+- Creating the GitHub link for a nominated pull request.
+- A lock service, and the git-push compare-and-swap for claims.
+- Clearing a `clearpath:working` label left by a dead run.
+- Scanning closed issues for duplicates.
+- Work that spans more than one repository.
+- `record.home` of `dedicated` or `target`, and `record.kind` of `jira` or `monday`.
+- Running the evals in CI.
+- A hosted MCP server. `pkg/triage/tools.js` is the list that server would wrap.
+- Committing `CURSOR_TOKEN` or Terraform state.
+- A GitHub Actions scheduler that starts the automation only after `select` prints an issue number.
 
 ## Approval
 
-Proposed. Approving this pull request accepts §0 and allows the checklist in §12. It does not implement the triage agent.
+Accepted. ADR-0004 through ADR-0010 are accepted with this plan. This document does not implement the agent.

@@ -29,10 +29,10 @@ describe("init-instance", () => {
     return [
       "--name",
       overrides.name ?? "widgets",
-      "--fork-url",
-      overrides.forkUrl ?? "https://github.com/example/widgets",
-      "--upstream-url",
-      overrides.upstreamUrl ?? "https://github.com/upstream/widgets",
+      "--instance-repo-url",
+      overrides.instanceRepoUrl ?? "https://github.com/example/clearpath",
+      "--target-repo-url",
+      overrides.targetRepoUrl ?? "https://github.com/example/widgets",
       "--display-name",
       overrides.displayName ?? "Example Widgets",
     ];
@@ -52,15 +52,15 @@ describe("init-instance", () => {
     const config = parse(await fs.readFile(path.join(instance, "config.yaml"), "utf8"));
     expect(config.project.name).toBe("widgets");
     expect(config.project.display_name).toBe("Example Widgets");
-    expect(config.target.fork_url).toBe("https://github.com/example/widgets");
-    expect(config.target.upstream_url).toBe("https://github.com/upstream/widgets");
+    expect(config.instance.repo_url).toBe("https://github.com/example/clearpath");
+    expect(config.target.repo_url).toBe("https://github.com/example/widgets");
     expect(config.target.default_branch).toBe("trunk");
     expect(config.paths.instance_root).toBe("instances/widgets");
     expect(config.paths.tasks_root).toBe("instances/widgets/tasks");
     expect(github.requests.map((request) => request.path)).toEqual(["/repos/example/widgets"]);
   });
 
-  it("stores the writable and upstream URLs of whatever repository was given", async () => {
+  it("stores the instance and app repository URLs", async () => {
     const { root, github } = await setup({
       defaultBranch: ({ owner, repo }) => (owner === "example" && repo === "acme" ? "develop" : "main"),
     });
@@ -68,8 +68,8 @@ describe("init-instance", () => {
       SCRIPT,
       initArgs({
         name: "acme",
-        forkUrl: "https://github.com/example/acme.git",
-        upstreamUrl: "https://github.com/upstream/acme",
+        instanceRepoUrl: "https://github.com/example/clearpath",
+        targetRepoUrl: "https://github.com/example/acme.git",
         displayName: "Acme Catalog",
       }),
       { root, githubBase: github.base },
@@ -77,8 +77,8 @@ describe("init-instance", () => {
 
     expect(result.code, result.stderr).toBe(0);
     const config = parse(await fs.readFile(path.join(root, "instances", "acme", "config.yaml"), "utf8"));
-    expect(config.target.fork_url).toBe("https://github.com/example/acme");
-    expect(config.target.upstream_url).toBe("https://github.com/upstream/acme");
+    expect(config.instance.repo_url).toBe("https://github.com/example/clearpath");
+    expect(config.target.repo_url).toBe("https://github.com/example/acme");
     expect(config.target.default_branch).toBe("develop");
     expect(config.project.name).toBe("acme");
     expect(github.requests.map((request) => request.path)).toEqual(["/repos/example/acme"]);
@@ -90,8 +90,8 @@ describe("init-instance", () => {
       SCRIPT,
       initArgs({
         name: "acme",
-        forkUrl: "https://github.com/example/acme",
-        upstreamUrl: "https://github.com/upstream/acme",
+        instanceRepoUrl: "https://github.com/example/clearpath",
+        targetRepoUrl: "https://github.com/example/acme",
         displayName: "Acme Catalog",
       }),
       { root, githubBase: github.base },
@@ -107,18 +107,18 @@ describe("init-instance", () => {
     const { root, github } = await setup();
     const badName = await runScript(
       SCRIPT,
-      ["--name", "Acme", "--fork-url", "https://github.com/example/widgets", "--upstream-url", "https://github.com/upstream/widgets"],
+      ["--name", "Acme", "--instance-repo-url", "https://github.com/example/clearpath", "--target-repo-url", "https://github.com/example/widgets"],
       { root, githubBase: github.base },
     );
     expect(badName.code).not.toBe(0);
     await expect(fs.access(path.join(root, "instances", "Acme"))).rejects.toThrow();
 
-    const missing = await runScript(SCRIPT, ["--name", "widgets", "--fork-url", "https://github.com/example/widgets"], {
+    const missing = await runScript(SCRIPT, ["--name", "widgets", "--instance-repo-url", "https://github.com/example/clearpath"], {
       root,
       githubBase: github.base,
     });
     expect(missing.code).not.toBe(0);
-    expect(missing.stderr).toMatch(/upstream/i);
+    expect(missing.stderr).toMatch(/target-repo-url/i);
     await expect(fs.access(path.join(root, "instances", "widgets"))).rejects.toThrow();
     expect(github.requests).toEqual([]);
   });
@@ -127,7 +127,7 @@ describe("init-instance", () => {
     const { root, github } = await setup();
     const insecure = await runScript(
       SCRIPT,
-      ["--name", "widgets", "--fork-url", "http://github.com/example/widgets", "--upstream-url", "https://github.com/upstream/widgets"],
+      ["--name", "widgets", "--instance-repo-url", "https://github.com/example/clearpath", "--target-repo-url", "http://github.com/example/widgets"],
       { root, githubBase: github.base },
     );
     expect(insecure.code).not.toBe(0);
@@ -138,10 +138,10 @@ describe("init-instance", () => {
       [
         "--name",
         "widgets",
-        "--fork-url",
+        "--instance-repo-url",
+        "https://github.com/example/clearpath",
+        "--target-repo-url",
         "https://x-access-token:ghp_secret@github.com/example/widgets",
-        "--upstream-url",
-        "https://github.com/upstream/widgets",
       ],
       { root, githubBase: github.base },
     );

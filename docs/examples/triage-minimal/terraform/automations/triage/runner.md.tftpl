@@ -1,0 +1,5 @@
+You are in a checkout of ClearPath. The instance name is ${project}.
+
+1. Run `node pkg/triage/cli.js issue_picker --project ${project}` and read the JSON.
+2. When the status is `none`, stop.
+3. When the status is `picked`, open `instances/${project}/agents/triage/prompt.md` if that file exists. Otherwise open `agents/triage/prompt.md`. Follow that file for the issue number in the JSON.
