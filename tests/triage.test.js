@@ -5,7 +5,7 @@ import path from "node:path";
 import { parse, stringify } from "yaml";
 import { afterEach, describe, expect, it } from "vitest";
 import { gradeCase } from "../evals/triage/grade.js";
-import { readTriagePrompt, runCases } from "../evals/triage/run.js";
+import { ModelNoteError, parseModelNote, readTriagePrompt, runCases } from "../evals/triage/run.js";
 import { claimIssue, issuePicker, loadIssueContext, publishTriage, janitor } from "../pkg/triage/index.js";
 import { listTaskDirs, makeSandbox, removeSandbox, repoPath, runScript, startGithub } from "./helpers.js";
 
@@ -433,6 +433,31 @@ describe("triage", () => {
       return { route, resolution_evidence: "src/cart.js", duplicate_of: 9 };
     });
     expect(matched.failures).toEqual([]);
+  });
+
+  it("parses the note when a reply also quotes the lost status", () => {
+    const note = { route: "spec", summary: "use {braces}", resolution_evidence: "src/cart.js", duplicate_of: 9 };
+    const reply = `The tool returned {"status":"lost"}.\n${JSON.stringify(note)}`;
+    expect(() => JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1))).toThrow();
+    expect(parseModelNote(reply)).toEqual(note);
+    expect(parseModelNote(`${JSON.stringify(note)}\n{"status":"lost"}`)).toEqual(note);
+    expect(() => parseModelNote("no object here")).toThrow(ModelNoteError);
+  });
+
+  it("grades the remaining eval cases when one reply has no JSON object", async () => {
+    let calls = 0;
+    const result = await runCases(async () => {
+      calls += 1;
+      if (calls === 1) throw new ModelNoteError("The model reply did not contain a JSON object.");
+      return { route: "spec", resolution_evidence: "src/cart.js", duplicate_of: 9 };
+    });
+    expect(calls).toBe(5);
+    expect(result.cases).toBe(5);
+    const parseFailures = result.failures.filter((failure) =>
+      failure.errors.includes("The model reply did not contain a JSON object."),
+    );
+    expect(parseFailures).toHaveLength(1);
+    expect(result.failures.length).toBeGreaterThan(1);
   });
 
   async function setup(issues, { projects = false, projectNumbers = [], record, files = false, pulls = [] } = {}) {

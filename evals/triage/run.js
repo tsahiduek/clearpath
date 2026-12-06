@@ -12,6 +12,54 @@ export async function readTriagePrompt() {
   return fs.readFile(promptPath, "utf8");
 }
 
+export class ModelNoteError extends Error {}
+
+// The harness prompt quotes {"status":"lost"} and the fixture is JSON, so a reply can contain more than one object. The note is the object that carries route.
+export function parseModelNote(text) {
+  const source = String(text ?? "");
+  const objects = [];
+  let start = -1;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+    if (ch === "{") {
+      if (depth === 0) start = i;
+      depth += 1;
+    } else if (ch === "}" && depth > 0) {
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        objects.push(source.slice(start, i + 1));
+        start = -1;
+      }
+    }
+  }
+  const parsed = [];
+  for (const raw of objects) {
+    try {
+      const value = JSON.parse(raw);
+      if (value && typeof value === "object" && !Array.isArray(value)) parsed.push(value);
+    } catch {
+      // A brace span can still be invalid JSON. Keep looking.
+    }
+  }
+  const note = [...parsed].reverse().find((value) => "route" in value);
+  if (note) return note;
+  if (parsed.length) return parsed[parsed.length - 1];
+  throw new ModelNoteError("The model reply did not contain a JSON object.");
+}
+
 export async function runCases(complete) {
   const prompt = await readTriagePrompt();
   const names = (await fs.readdir(casesDir)).filter((name) => name.endsWith(".json")).sort();
@@ -19,7 +67,16 @@ export async function runCases(complete) {
   for (const name of names) {
     const fixture = JSON.parse(await fs.readFile(path.join(casesDir, name), "utf8"));
     const { expected_route: _expected, name: _name, ...visible } = fixture;
-    const output = await complete(JSON.stringify(visible, null, 2), prompt);
+    let output;
+    try {
+      output = await complete(JSON.stringify(visible, null, 2), prompt);
+    } catch (err) {
+      if (err instanceof ModelNoteError) {
+        failures.push({ name, errors: [err.message], output: null });
+        continue;
+      }
+      throw err;
+    }
     const errors = gradeCase(fixture, output);
     if (errors.length) failures.push({ name, errors, output });
   }
@@ -50,8 +107,7 @@ async function modelComplete(fixtureText, prompt) {
   if (!response.ok) throw new Error(`Eval model request failed (HTTP ${response.status}).`);
   const body = await response.json();
   const text = body.choices?.[0]?.message?.content ?? "";
-  const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
-  return JSON.parse(json);
+  return parseModelNote(text);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
