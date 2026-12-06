@@ -1,13 +1,13 @@
 # Phase map
 
-Phase 0 is the scaffold in this repository. Later phases are not implemented. Do not treat the placeholders under `agents/` as those phases.
+Phase 0 is the scaffold in this repository. Phase 1 triage is implemented. Phases 2–4 are not. Do not treat the remaining placeholders under `agents/` as those phases.
 
 | Phase | What it covers | In this repository |
 |-------|----------------|--------------------|
 | 0 | Platform template, instance model, ADRs, `init-instance`, `init-task`, tests | This scaffold |
 | 0b | One hosted run per GitHub issue event; timeout contract | Documented in `hosted-agents.md`. Task init is idempotent. Event delivery is not wired |
 | 1 | Triage. The agent picks one eligible issue, including `clearpath:ready-for-triage`, and sets one route | Implemented in `pkg/triage`. Design: [phase-1-plan.md](phase-1-plan.md) |
-| 2 | Design agent, `design.md`, branch, draft pull request | Placeholder prompt only. Branch naming rule is implemented for later use |
+| 2 | Design agent, `design.md`, branch, draft pull request | Proposed in [phase-2-plan.md](phase-2-plan.md). Prompt is still a placeholder. Branch naming rule is implemented |
 | 3 | Implement agent, `implement.md` | Placeholder prompt only |
 | 4 | Review agent, `review.md`, human approval before merge | Placeholder prompt only |
 | 5 | Personal overlay | Out of scope |

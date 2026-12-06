@@ -16,5 +16,8 @@ Instance-local notes go in `instances/<project>/memory/decisions.md`. Those note
 | [ADR-0008](ADR-0008-duplicate-issues.md) | Accepted |
 | [ADR-0009](ADR-0009-automation-terraform.md) | Accepted |
 | [ADR-0010](ADR-0010-triage-tools.md) | Accepted |
+| [ADR-0011](ADR-0011-design-spec-schema.md) | Proposed with the Phase 2 plan |
+| [ADR-0012](ADR-0012-draft-pull-request-review-surface.md) | Proposed with the Phase 2 plan |
+| [ADR-0013](ADR-0013-design-tools.md) | Proposed with the Phase 2 plan |
 
-Credential type for push and pull request is a later ADR. Phase 0 does not choose it.
+Credential type for push and pull request is a later ADR. Phase 2 does not choose it. The design client uses the same `GH_TOKEN` or `GITHUB_TOKEN` as triage until that record exists.

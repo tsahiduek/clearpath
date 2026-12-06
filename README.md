@@ -67,7 +67,7 @@ Node.js 20 or newer. Tests use a temporary root and a stand-in for the GitHub AP
 - [ADR-0002](adrs/ADR-0002-overridable-instance-task-templates.md) — teams can override instance and task templates
 - [ADR-0003](adrs/ADR-0003-instance-data-stays-in-clearpath.md) — instance data lives in this repo under `instances/<project>/`, not in the target app repo
 
-Docs: [system plan](docs/system-plan.md), [architecture](docs/architecture.md), [instance config](docs/instance-config.md), [hosted agents](docs/hosted-agents.md), [phase map](docs/phase-map.md), [phase 0 plan](docs/phase-0-plan.md), [phase 1 plan](docs/phase-1-plan.md), [phase 1b implementation](docs/phase-1b-implementation.md).
+Docs: [system plan](docs/system-plan.md), [architecture](docs/architecture.md), [instance config](docs/instance-config.md), [hosted agents](docs/hosted-agents.md), [phase map](docs/phase-map.md), [phase 0 plan](docs/phase-0-plan.md), [phase 1 plan](docs/phase-1-plan.md), [phase 1b implementation](docs/phase-1b-implementation.md), [phase 2 plan](docs/phase-2-plan.md) (proposed), [phase 2b implementation](docs/phase-2b-implementation.md).
 
 ## License
 
