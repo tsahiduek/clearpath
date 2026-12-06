@@ -50,7 +50,7 @@ Triage is approved when `approval` is already `approved`, or when an issue comme
 
 Write access means `GET /repos/{owner}/{repo}/collaborators/{username}/permission` returns `admin`, `maintain`, or `write`. `read`, `triage`, a missing user, and any other value do not count. `author_association` is not the check: an organization member can have read-only access. The same check applies to every `approve` or `revise` comment on the issue and on the pull request, including a reply that clears `blocked`. A comment that fails the check is left unread. It does not approve, and it is not stored as revision text.
 
-A pull request review with state `APPROVED` or `CHANGES_REQUESTED` counts without a second permission lookup. GitHub rejects those states from a user without write access. A review whose state is `COMMENTED` is an ordinary comment and goes through the permission check above.
+A pull request review uses the same permission check on its author. On a public repository GitHub accepts review states `APPROVED` and `CHANGES_REQUESTED` from users who do not have write access, so the review state alone is not the check. A review counts only when its author has `admin`, `maintain`, or `write`. A review whose state is `COMMENTED` is an ordinary comment: it still needs that permission, and its body must use the `approve` or `revise` first line.
 
 These comments are ClearPath's own and are never an approval or a revision, even when the token user has write access: a body that starts with `## Triage approval`, a first line `Design opened a draft pull request:`, a body that starts with `## Design approval`, and a body that starts with `## Design: approval timed out`.
 
@@ -282,12 +282,12 @@ Without `--post`, the pull request is still opened and the snapshot is still wri
 | What it finds | Result |
 |---------------|--------|
 | Nothing | `{ "status": "waiting" }` for that issue. Status is unchanged. |
-| Review state `APPROVED`, or an `approve` comment from a user with write access | Sets `approval: approved`. Leaves `stage` at `design`. |
-| Review state `CHANGES_REQUESTED`, or a `revise` comment from a user with write access | Sets `approval: changes_requested` and writes `approvals/design-revision-<yyyyMMddTHHmmssZ>.md`. |
+| Review state `APPROVED` from a user with write access, or an `approve` comment from a user with write access | Sets `approval: approved`. Leaves `stage` at `design`. |
+| Review state `CHANGES_REQUESTED` from a user with write access, or a `revise` comment from a user with write access | Sets `approval: changes_requested` and writes `approvals/design-revision-<yyyyMMddTHHmmssZ>.md`. |
 
 `approve` and `revise` match the whole first line after trimming, case-insensitive. `approve the design` does not count.
 
-The revision file is the text the next design pass must follow. A `revise` comment stores the body after the first line. A `CHANGES_REQUESTED` review stores the review body. A review is not an issue comment, so the review body is copied on its own. An empty body still writes the file, with the single line `(no text)`. `load_design_context` reads the newest of these files. It does not look only at issue comments.
+The revision file is the text the next design pass must follow. A `revise` comment stores the body after the first line. A `CHANGES_REQUESTED` review stores the review body. Both require the author's write access. A review is not an issue comment, so the review body is copied on its own. An empty body still writes the file, with the single line `(no text)`. `load_design_context` reads the newest of these files. It does not look only at issue comments.
 
 ### Revision
 
@@ -324,9 +324,9 @@ A task one minute inside the window is left pending.
 
 | Reply | `approval` | What the runner does next |
 |-------|------------|---------------------------|
-| First line `approve` from a user with write access, or review state `APPROVED` | `approved` | Stops for this issue. The design file stays. |
-| First line `revise`, or any other reply, from a user with write access | `changes_requested` | Writes the same revision file as `read_design_review`. `next_design` can pick it. |
-| Any reply from a user without write access | unchanged | The task stays blocked. No revision file is written. |
+| First line `approve`, or review state `APPROVED`, from a user with write access | `approved` | Stops for this issue. The design file stays. |
+| First line `revise`, review state `CHANGES_REQUESTED`, or any other reply, from a user with write access | `changes_requested` | Writes the same revision file as `read_design_review`. `next_design` can pick it. |
+| Any reply or review from a user without write access | unchanged | The task stays blocked. No revision file is written. |
 
 ### Asking for triage approval
 
@@ -383,8 +383,8 @@ An instance may replace the file with `instances/<project>/agents/design/prompt.
 9. An issue comment `approve` at or after `updated_at`, from a user whose permission is `write`, `maintain`, or `admin`, makes the gate return `ready` and sets `approval: approved` while `stage` stays `triage`. The same comment from `read`, `triage`, or a missing user does not. A comment `approve the design` does not. `author_association` is not consulted.
 10. `stage: design` and `approval: changes_requested`, with a revision file, updates `design.md` and the same pull request body, keeps the branch and the URL, sets `approval` back to `pending`, and does not create another empty commit. The same state with no revision file writes nothing.
 11. With the clock at exactly `approval_timeout_hours` after `updated_at`, `block_design --post` sets `stage: blocked`, fills the four `blocked` fields, stores exactly the choices `approve` and `revise`, names a person with write access as who must answer, posts one comment, and keeps `branch` and `draft_pr_url`. A second call does not post again. One minute earlier, the task stays `pending`.
-12. `resume_design` with no reply leaves the task blocked. A reply `approve` from a user with write access clears `blocked.*`, sets `stage: design` and `approval: approved`, and leaves `design.md` unchanged. A reply `revise` plus text from a user with write access clears `blocked.*`, sets `approval: changes_requested`, and writes a revision file whose body is that text. The same replies from a user without write access leave the task blocked and write no revision file.
-13. `read_design_review` sets `approval: approved` on an `APPROVED` review, or on an `approve` comment from a user with write access. A `revise` comment from a user with write access, and a `CHANGES_REQUESTED` review, each set `changes_requested` and write a revision file. The review file's body is the review body, and `load_design_context` returns that body. An `approve` or `revise` comment from a user without write access returns `waiting` and writes no revision file. Another comment returns `waiting`.
+12. `resume_design` with no reply leaves the task blocked. A reply `approve`, or a review state `APPROVED`, from a user with write access clears `blocked.*`, sets `stage: design` and `approval: approved`, and leaves `design.md` unchanged. A reply `revise` plus text, or a review state `CHANGES_REQUESTED`, from a user with write access clears `blocked.*`, sets `approval: changes_requested`, and writes a revision file whose body is that text. The same replies and reviews from a user without write access leave the task blocked and write no revision file.
+13. `read_design_review` sets `approval: approved` on an `APPROVED` review or an `approve` comment only when the author has write access. A `revise` comment and a `CHANGES_REQUESTED` review each set `changes_requested` and write a revision file only when the author has write access. The review file's body is the review body, and `load_design_context` returns that body. An `APPROVED` review, a `CHANGES_REQUESTED` review, or an `approve` or `revise` comment from a user without write access returns `waiting` and writes no revision file. Another comment returns `waiting`.
 14. `mark_fast_track` adds `clearpath:fast-track` when `approval` is `approved` and the pull request is open. `stage` stays `design` and `draft_pr_url` stays. The stand-in records no merge call. An open pull request with `approval: pending` gains no label. A merged pull request gains no label and the tool returns `merged`.
 15. `publish_design` does not add `clearpath:fast-track` and does not change `triage.md`.
 16. `record.kind` other than `git`, `record.home` other than `central`, or `github.draft_pr_for_design` other than `true`, exits with an error that names the field, before any write.
