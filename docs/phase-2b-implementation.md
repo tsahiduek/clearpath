@@ -24,4 +24,4 @@ Do not apply the Terraform. The credential type for push and pull request is sti
 
 ## Leave out
 
-Product code on the branch, merging, `clearpath:fast-track` before the pull request is merged, a hosted MCP server, a lock service, and applying Terraform with a real `CURSOR_TOKEN`. Those are named in the plan's out-of-scope list.
+Product code on the branch, merging, adding `clearpath:fast-track` before design approval, a hosted MCP server, a lock service, and applying Terraform with a real `CURSOR_TOKEN`. Those are named in the plan's out-of-scope list.

@@ -18,7 +18,7 @@ Phase 2 turns one triaged issue into a design, one branch, and one draft pull re
 
 The agent is the package plus the model call. The package is part of the agent. A step that does not call a model says so.
 
-Phase 1 is accepted and implemented in `pkg/triage`. This plan does not reopen it. After a `spec` route, Phase 1 leaves `stage: triage`, `route: spec`, and `approval: pending`. Design reads an `approve` comment on the issue to move that approval forward.
+Phase 1 is accepted and implemented in `pkg/triage`. This plan does not change its routes or its spec comment. After a `spec` route, Phase 1 leaves `stage: triage`, `route: spec`, and `approval: pending`, and the spec comment asks for pull request numbers to link. Design posts its own issue comment asking for a reply whose first line is `approve`, then reads that reply. The triage comment text stays as Phase 1 specified.
 
 ---
 
@@ -48,7 +48,7 @@ instances/<project>/tasks/<uuid>-<short-title>/
 
 Triage is approved when `approval` is already `approved`, or when an issue comment has a first line `approve` (comparison is case-insensitive) and that comment's `created_at` is at or after the task's `updated_at`. The gate then sets `approval: approved` and leaves `stage` at `triage`.
 
-These comments are ClearPath's own and are never an approval or a revision: a first line `Design opened a draft pull request:`, a body that starts with `## Design approval`, and a body that starts with `## Design: approval timed out`.
+These comments are ClearPath's own and are never an approval or a revision: a body that starts with `## Triage approval`, a first line `Design opened a draft pull request:`, a body that starts with `## Design approval`, and a body that starts with `## Design: approval timed out`.
 
 `record.kind` other than `git`, or `record.home` other than `central`, is an error that names the field, before any write. `github.draft_pr_for_design` other than `true` is an error that names the field, before any write.
 
@@ -80,6 +80,7 @@ pkg/design/
 `github.js` speaks to the target repository. It uses the same headers, the same `GH_TOKEN` or `GITHUB_TOKEN`, and the same `CLEARPATH_GITHUB_API_BASE` as `pkg/triage/github.js`. It leaves the triage client unchanged. Tests pass a stand-in. They do not call `api.github.com`.
 
 ```bash
+node pkg/design/cli.js request_triage_approval --project <project> [--issue-number 123] [--post]
 node pkg/design/cli.js next_design --project <project>
 node pkg/design/cli.js gate_design --project <project> --issue-number 123
 node pkg/design/cli.js load_design_context --project <project> --issue-number 123
@@ -111,11 +112,11 @@ terraform/automations/design/
 
 The runner is a short prompt stored at apply time. It is not a copy of `agents/design/prompt.md`. It says:
 
-1. Run `read_design_review`, then `block_design`, then `resume_design`, then `mark_fast_track`, then `next_design`, for this project. Pass `--post` to `block_design`.
+1. Run `request_triage_approval`, then `read_design_review`, then `block_design`, then `resume_design`, then `mark_fast_track`, then `next_design`, for this project. Pass `--post` to `request_triage_approval` and to `block_design`.
 2. When `next_design` returns `none`, stop.
 3. Otherwise read `instances/<project>/agents/design/prompt.md` when that file exists, otherwise `agents/design/prompt.md`, and follow it for that issue number.
 
-`read_design_review`, `block_design`, `resume_design`, and `mark_fast_track` do not call a model. `next_design` does not call a model. It returns the oldest task that needs a model, by `updated_at`, then by lowest issue number:
+`request_triage_approval`, `read_design_review`, `block_design`, `resume_design`, and `mark_fast_track` do not call a model. `next_design` does not call a model. It returns the oldest task that needs a model, by `updated_at`, then by lowest issue number:
 
 - `gate_design` would return `ready` (a spec triage that is approved, and no draft pull request yet)
 - or `approval` is `changes_requested`
@@ -136,7 +137,7 @@ A person on a laptop runs the same commands. The cron is the only difference. `g
 | `triage_markdown` | `triage.md` |
 | `route`, `stage`, `approval`, `branch`, `draft_pr_url` | `status.yaml` |
 | `default_branch` | instance config |
-| `revision` | The `revise` comment body when `approval` is `changes_requested`. Otherwise `null` |
+| `revision` | The newest `approvals/design-revision-*.md` when `approval` is `changes_requested`. Otherwise `null`. If that approval is set and the file is missing, the value is `null` and `publish_design` writes nothing |
 
 The prompt tells the model to take the problem and the constraints from that triage, including the affected areas, the risk, and the suggested approach.
 
@@ -249,7 +250,7 @@ Reply `approve` to accept this design.
 Reply `revise` and then what should change, to send it back.
 
 Design does not merge this pull request.
-After it is merged, ClearPath adds clearpath:fast-track so implementation may start.
+After you approve it, ClearPath adds clearpath:fast-track and leaves this pull request open so implementation can commit here.
 ```
 
 On the issue, one comment:
@@ -277,13 +278,15 @@ Without `--post`, the pull request is still opened and the snapshot is still wri
 |---------------|--------|
 | Nothing | `{ "status": "waiting" }` for that issue. Status is unchanged. |
 | Review state `APPROVED`, or a comment whose first line is `approve` | Sets `approval: approved`. Leaves `stage` at `design`. |
-| Review state `CHANGES_REQUESTED`, or a comment whose first line is `revise` | Sets `approval: changes_requested`. The following lines are the revision text. |
+| Review state `CHANGES_REQUESTED`, or a comment whose first line is `revise` | Sets `approval: changes_requested` and writes `approvals/design-revision-<yyyyMMddTHHmmssZ>.md`. |
 
 `approve` and `revise` match the whole first line after trimming, case-insensitive. `approve the design` does not count.
 
+The revision file is the text the next design pass must follow. A `revise` comment stores the body after the first line. A `CHANGES_REQUESTED` review stores the review body. A review is not an issue comment, so the review body is copied on its own. An empty body still writes the file, with the single line `(no text)`. `load_design_context` reads the newest of these files. It does not look only at issue comments.
+
 ### Revision
 
-A picked revision runs the model again. `publish_design` updates `design.md` and the pull request body, writes a new snapshot, and sets `approval` back to `pending`. The branch name and `draft_pr_url` stay. The empty commit is not repeated.
+A picked revision runs the model again. The model follows the revision file. `publish_design` updates `design.md` and the pull request body, writes a new snapshot, and sets `approval` back to `pending`. The branch name and `draft_pr_url` stay. The empty commit is not repeated. When `approval` is `changes_requested` and the revision file is missing, `publish_design` writes nothing.
 
 ### Timeout
 
@@ -317,11 +320,32 @@ A task one minute inside the window is left pending.
 | Reply | `approval` | What the runner does next |
 |-------|------------|---------------------------|
 | First line `approve`, or review state `APPROVED` | `approved` | Stops for this issue. The design file stays. |
-| First line `revise`, or any other reply | `changes_requested` | `next_design` can pick it. The reply is the revision text. |
+| First line `revise`, or any other reply | `changes_requested` | Writes the same revision file as `read_design_review`. `next_design` can pick it. |
+
+### Asking for triage approval
+
+`request_triage_approval` does not call a model. For each task with `route: spec`, `stage: triage`, and `approval: pending`, when no qualifying `approve` comment exists:
+
+- If an issue comment already starts with `## Triage approval`, it leaves the issue alone.
+- Otherwise it writes `approvals/triage-approval-request-<yyyyMMddTHHmmssZ>.md`. When `--post` is set, it posts this comment once on the issue:
+
+```markdown
+## Triage approval
+
+The route is spec. Design has not opened a pull request.
+
+Reply with a comment whose first line is approve, to start Design.
+```
+
+A second run sees that heading and does not post again. `branch` and `draft_pr_url` stay null. Phase 1's spec comment is not edited.
 
 ### Fast-track
 
-`mark_fast_track` does not call a model and does not call the merge API. When `approval` is `approved`, `draft_pr_url` is set, and that pull request is merged, it adds `clearpath:fast-track` to the issue. `stage` stays `design`. A merged pull request whose approval is still `pending` does not get the label. An open pull request does not get the label.
+`mark_fast_track` does not call a model and does not call the merge API. When `approval` is `approved`, `draft_pr_url` is set, and that pull request is still open, it adds `clearpath:fast-track` to the issue. `stage` stays `design`. The pull request stays open and draft so Implement can push commits onto this branch and this pull request.
+
+The system plan says the label is added when the pull request merges. Merging now would close the only pull request before those commits exist, and the task has one branch. This plan adds the label on approval instead. The person merges that pull request after Review.
+
+A pull request that is already merged does not get the label. The tool returns `{ "status": "merged" }` and leaves the issue unchanged. An open pull request whose approval is still `pending` does not get the label.
 
 ---
 
@@ -331,7 +355,7 @@ Implementation replaces `agents/design/prompt.md`. Until this plan is accepted, 
 
 The prompt is the model step only. The gate, the branch, the pull request, the timeout, and the label are `pkg/design`.
 
-The prompt says: you have one issue number; run `gate_design`; stop unless the status is `ready` or `revise`; run `load_design_context`; write the spec JSON from that triage; run `publish_design`; do not merge; do not add `clearpath:fast-track`; do not edit `triage.md`, `implement.md`, or `review.md`; do not open a second pull request; do not create a second branch.
+The prompt says: you have one issue number; run `gate_design`; stop unless the status is `ready` or `revise`; run `load_design_context`; when the status was `revise`, follow `revision` and stop if it is null; write the spec JSON from that triage; run `publish_design`; do not merge; do not add `clearpath:fast-track`; do not edit `triage.md`, `implement.md`, or `review.md`; do not open a second pull request; do not create a second branch.
 
 An instance may replace the file with `instances/<project>/agents/design/prompt.md`. The tests check the platform file. The existing prompt-resolution test already checks that the instance file wins.
 
@@ -350,16 +374,17 @@ An instance may replace the file with `instances/<project>/agents/design/prompt.
 7. `approval: pending` and no `approve` comment: `gate_design` returns `waiting`, `publish_design` writes nothing, and `branch` and `draft_pr_url` stay null. The command exits 0.
 8. `route` of `needs_info`, `already_resolved`, or `duplicate` returns `refused` and writes nothing.
 9. An issue comment `approve` at or after `updated_at` makes the gate return `ready` and sets `approval: approved` while `stage` stays `triage`. A comment `approve the design` does not.
-10. `stage: design` and `approval: changes_requested` updates `design.md` and the same pull request body, keeps the branch and the URL, sets `approval` back to `pending`, and does not create another empty commit.
+10. `stage: design` and `approval: changes_requested`, with a revision file, updates `design.md` and the same pull request body, keeps the branch and the URL, sets `approval` back to `pending`, and does not create another empty commit. The same state with no revision file writes nothing.
 11. With the clock at exactly `approval_timeout_hours` after `updated_at`, `block_design --post` sets `stage: blocked`, fills the four `blocked` fields, stores exactly the choices `approve` and `revise`, posts one comment, and keeps `branch` and `draft_pr_url`. A second call does not post again. One minute earlier, the task stays `pending`.
-12. `resume_design` with no reply leaves the task blocked. A reply `approve` clears `blocked.*`, sets `stage: design` and `approval: approved`, and leaves `design.md` unchanged. A reply `revise` plus text clears `blocked.*` and sets `approval: changes_requested`.
-13. `read_design_review` sets `approval: approved` on an `APPROVED` review or an `approve` comment, and sets `changes_requested` on `revise`. Another comment returns `waiting`.
-14. `mark_fast_track` adds `clearpath:fast-track` only when the pull request is merged and `approval` is `approved`. The stand-in records no merge call. An open pull request gains no label. A merged pull request with `approval: pending` gains no label.
+12. `resume_design` with no reply leaves the task blocked. A reply `approve` clears `blocked.*`, sets `stage: design` and `approval: approved`, and leaves `design.md` unchanged. A reply `revise` plus text clears `blocked.*`, sets `approval: changes_requested`, and writes a revision file whose body is that text.
+13. `read_design_review` sets `approval: approved` on an `APPROVED` review or an `approve` comment. A `revise` comment and a `CHANGES_REQUESTED` review each set `changes_requested` and write a revision file. The review file's body is the review body, and `load_design_context` returns that body. Another comment returns `waiting`.
+14. `mark_fast_track` adds `clearpath:fast-track` when `approval` is `approved` and the pull request is open. `stage` stays `design` and `draft_pr_url` stays. The stand-in records no merge call. An open pull request with `approval: pending` gains no label. A merged pull request gains no label and the tool returns `merged`.
 15. `publish_design` does not add `clearpath:fast-track` and does not change `triage.md`.
 16. `record.kind` other than `git`, `record.home` other than `central`, or `github.draft_pr_for_design` other than `true`, exits with an error that names the field, before any write.
 17. The approvals snapshot contains the design text and the approval-request comment.
 18. A failed pull-request create after `design.md` is written keeps the file and the branch name, leaves `draft_pr_url` null, and a retry opens one pull request on that same branch.
-19. The platform prompt contains the six section names, tells the agent to stop unless the gate is `ready` or `revise`, and tells it not to merge and not to add `clearpath:fast-track`.
+19. The platform prompt contains the six section names, tells the agent to stop unless the gate is `ready` or `revise`, tells it to stop when a revision has no `revision` text, and tells it not to merge and not to add `clearpath:fast-track`.
+20. `request_triage_approval --post` on an unapproved spec posts one issue comment that tells the person to reply with a first line `approve`, writes a snapshot, and leaves `branch` and `draft_pr_url` null. A second call does not post again. The Phase 1 spec comment text is not changed.
 
 ---
 

@@ -18,17 +18,17 @@ How the run authenticates is a separate, still open decision. This record does n
 
 1. The draft pull request on `target.repo_url` is the approval surface. Its body is the full text of `design.md`. Its base is `target.default_branch`. Its head is the task branch. It is opened as a draft.
 2. The branch is one empty commit on top of the default-branch tip: same tree, parent is that tip, message `Design for #<issue number>`. The target repository does not gain a design file. Design does not clone the target.
-3. One task has one branch and one pull request. A revision updates `design.md` and the pull request body on that same branch.
-4. Approval is a pull-request review with state `APPROVED`, or a comment whose first line is `approve`. A revision is a review with state `CHANGES_REQUESTED`, or a comment whose first line is `revise`. Design does not merge the pull request.
-5. After the pull request is merged and the design approval is `approved`, Design adds the label `clearpath:fast-track` on the issue. That label means implementation may start. Design does not start implementation.
-6. The issue receives one comment that links the draft pull request. The approval request itself is a comment on the pull request.
+3. One task has one branch and one pull request through Design and Implement. A revision updates `design.md` and the pull request body on that same branch. The pull request stays open so a later phase can push product commits to it.
+4. Approval is a pull-request review with state `APPROVED`, or a comment whose first line is `approve`. A revision is a review with state `CHANGES_REQUESTED`, or a comment whose first line is `revise`. The review body and the comment body are stored under `approvals/` for the next design pass. Design does not merge the pull request.
+5. When the design approval is `approved` and the draft pull request is still open, Design adds the label `clearpath:fast-track` on the issue. That label means implementation may start on this branch and this pull request. A merged pull request does not get the label. Design does not start implementation and does not merge.
+6. The issue receives one comment that links the draft pull request. The approval request itself is a comment on the pull request. Before any of that, Design posts one issue comment asking for a triage reply whose first line is `approve`. Phase 1's spec comment stays as it is.
 
 `github.draft_pr_for_design` must be `true`. Any other value is an error that names the field, before any write.
 
 ## Consequences
 
-- The pull request can open before Implement has a product diff.
+- The pull request can open before Implement has a product diff, and it stays open after design approval so those commits have a pull request to land on.
 - The design people review is the pull request body, and the same text is in the task folder.
 - A second pull request is not part of a revision.
-- Merging is a person's action. The fast-track label is the handoff to Phase 3.
+- The system plan adds `clearpath:fast-track` when the spec pull request merges. This record adds it when the design is approved, and leaves the merge until Review. Merging at approval time would close the only pull request on the task branch.
 - Real pushes still use `GH_TOKEN` or `GITHUB_TOKEN`, the same variables triage uses. Choosing a different credential is a later ADR. Until that ADR, the design automation is not applied.

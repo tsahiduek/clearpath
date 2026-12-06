@@ -14,14 +14,15 @@ Each helper is one function in `pkg/design` with a JSON result. The function doe
 
 | Tool | What it does |
 |------|----------------|
+| `request_triage_approval` | Posts one issue comment asking for a reply whose first line is `approve`. A schedule calls it. The model does not. |
 | `next_design` | Returns one issue that needs a design written or revised, or `none`. |
 | `gate_design` | Returns whether this issue may be designed, revised, or must stop. |
-| `load_design_context` | Returns the triage note, the issue, and the task fields the model reads. |
+| `load_design_context` | Returns the triage note, the issue, the task fields, and the stored revision text. |
 | `publish_design` | Checks the spec, writes `design.md`, opens or updates the draft pull request, and writes `status.yaml`. |
-| `read_design_review` | Applies `approve` and `revise` on the draft pull request. |
+| `read_design_review` | Applies `approve` and `revise` on the draft pull request, and stores a review body as the revision text. |
 | `block_design` | Applies the approval timeout. A schedule calls it. The model does not. |
-| `resume_design` | Clears `blocked` when a person has replied, and classifies that reply. |
-| `mark_fast_track` | Adds `clearpath:fast-track` after the approved draft pull request has merged. It does not merge. |
+| `resume_design` | Clears `blocked` when a person has replied, classifies that reply, and stores revision text. |
+| `mark_fast_track` | Adds `clearpath:fast-track` when the design is approved and the draft pull request is still open. It does not merge. |
 
 The CLI is `node pkg/design/cli.js <tool>`. Its stdout is the JSON result.
 

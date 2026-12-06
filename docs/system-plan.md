@@ -280,7 +280,7 @@ Local tests pass. A local run writes a complete `triage.md`, sets one route labe
 
 **Design:** [phase-2-plan.md](phase-2-plan.md) (proposed). This section stays the phase boundary. That plan is the contract for the spec, the branch, the draft pull request, and the tests. It does not implement them.
 
-The design agent turns a triage whose route is `spec` into a design, a branch, and one draft spec pull request. A person approves that pull request. When it merges, Design adds the label `clearpath:fast-track`, which means implementation may start.
+The design agent turns a triage whose route is `spec` into a design, a branch, and one draft spec pull request. A person approves that pull request. Design adds the label `clearpath:fast-track` when that approval is recorded, and leaves the pull request open. The label means implementation may start on that same branch and pull request. The person merges it after Review. The phase plan is the contract for that timing: merging at approval time would close the only pull request on the task branch.
 
 ### Inputs
 
