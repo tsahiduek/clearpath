@@ -88,18 +88,20 @@ export function createGitHub({ repoUrl, env = process.env, fetchImpl = globalThi
           method: "POST",
           body: { query, variables: { ...project.variables, cursor } },
         });
-        if (Array.isArray(body?.errors) && body.errors.length) {
-          const message = body.errors.map((error) => error?.message).filter(Boolean).join("; ");
-          throw new ClearPathError(`GitHub project query failed for ${projectUrl} (${message || "GraphQL error"}).`);
-        }
         const projectNode = projectOwner(body, project.ownerType);
-        if (!projectNode?.projectV2?.items) {
-          throw new ClearPathError(`GitHub project query did not return a project for ${projectUrl}.`);
+        const connection = projectNode?.projectV2?.items;
+        const errors = Array.isArray(body?.errors) ? body.errors : [];
+        if (!connection) {
+          throw new ClearPathError(projectQueryFailure(projectUrl, errors));
         }
-        const connection = projectNode.projectV2.items;
+        const pageNumbers = [];
         for (const node of connection.nodes ?? []) {
-          if (node?.content?.number) numbers.push(node.content.number);
+          if (node?.content?.number) pageNumbers.push(node.content.number);
         }
+        if (errors.length && pageNumbers.length === 0) {
+          throw new ClearPathError(projectQueryFailure(projectUrl, errors));
+        }
+        numbers.push(...pageNumbers);
         if (!connection.pageInfo?.hasNextPage) break;
         cursor = connection.pageInfo.endCursor;
       }
@@ -215,6 +217,12 @@ function projectQuery(project) {
     return `query($login:String!,$number:Int!,$cursor:String){ user(login:$login){ projectV2(number:$number){ items(first:100, after:$cursor){ pageInfo { hasNextPage endCursor } nodes { content { ... on Issue { number } } } } } } }`;
   }
   return `query($owner:String!,$name:String!,$number:Int!,$cursor:String){ repository(owner:$owner, name:$name){ projectV2(number:$number){ items(first:100, after:$cursor){ pageInfo { hasNextPage endCursor } nodes { content { ... on Issue { number } } } } } } }`;
+}
+
+function projectQueryFailure(projectUrl, errors) {
+  const message = errors.map((error) => error?.message).filter(Boolean).join("; ");
+  if (message) return `GitHub project query failed for ${projectUrl} (${message}).`;
+  return `GitHub project query did not return a project for ${projectUrl}.`;
 }
 
 function projectOwner(body, ownerType) {

@@ -19,6 +19,11 @@ describe("citation boundaries", () => {
     expect(mentionsIssue("fixes #1", 1, ISSUE_1)).toBe(true);
     expect(mentionsIssue("fixes #10", 1, ISSUE_1)).toBe(false);
     expect(mentionsIssue("fixes #12", 1, ISSUE_1)).toBe(false);
+    expect(mentionsIssue(`see ${ISSUE_1}/`, 1, ISSUE_1)).toBe(true);
+    expect(mentionsIssue(`see ${ISSUE_1}/files`, 1, ISSUE_1)).toBe(true);
+    expect(mentionsIssue(`see ${ISSUE_1}/commits`, 1, ISSUE_1)).toBe(true);
+    expect(mentionsIssue(`see ${ISSUE_1}.diff`, 1, ISSUE_1)).toBe(true);
+    expect(mentionsIssue(`see ${ISSUE_10}/files`, 1, ISSUE_1)).toBe(false);
   });
 
   it("does not accept a longer pull URL or file path as evidence for a shorter one", () => {
@@ -37,6 +42,11 @@ describe("citation boundaries", () => {
     expect(validateNote(note("see src/a.json"), { ...context, open_linked: [], landed: [] })).toMatch(/landed URL|default-branch file/);
     expect(validateNote(note(`landed in ${PULL_1}`), { ...context, open_linked: [{ html_url: PULL_10 }] })).toBeNull();
     expect(validateNote(note("already in src/cart.js."), { ...context, open_linked: [], landed: [] })).toBeNull();
+    expect(validateNote(note(`see ${PULL_1}/files and src/cart.js`), context)).toBe(
+      "already_resolved cannot cite an open pull request.",
+    );
+    expect(validateNote(note(`shipped in ${PULL_1}.diff`), { ...context, open_linked: [] })).toBeNull();
+    expect(validateNote(note(`shipped in ${PULL_1}/commits`), { ...context, open_linked: [] })).toBeNull();
 
     const graded = gradeCase(
       { expected_route: "already_resolved", open_linked: [{ html_url: PULL_1 }], open_unlinked: [] },
@@ -47,6 +57,12 @@ describe("citation boundaries", () => {
       gradeCase(
         { expected_route: "already_resolved", open_linked: [{ html_url: PULL_1 }] },
         { route: "already_resolved", resolution_evidence: PULL_1 },
+      ).some((error) => /open pull request/.test(error)),
+    ).toBe(true);
+    expect(
+      gradeCase(
+        { expected_route: "already_resolved", open_linked: [{ html_url: PULL_1 }] },
+        { route: "already_resolved", resolution_evidence: `${PULL_1}/files and src/cart.js` },
       ).some((error) => /open pull request/.test(error)),
     ).toBe(true);
   });
@@ -84,6 +100,45 @@ describe("project query failures", () => {
         }),
     });
     await expect(empty.listProjectIssueNumbers("https://github.com/orgs/example/projects/1")).resolves.toEqual([]);
+  });
+
+  it("keeps readable issues when one project item cannot be read", async () => {
+    const partial = createGitHub({
+      repoUrl: "https://github.com/example/widgets",
+      fetchImpl: async () =>
+        json({
+          data: {
+            organization: {
+              projectV2: {
+                items: {
+                  pageInfo: { hasNextPage: false, endCursor: null },
+                  nodes: [{ content: { number: 4 } }, { content: null }, { content: { number: 9 } }],
+                },
+              },
+            },
+          },
+          errors: [{ message: "Could not resolve to a node", path: ["organization", "projectV2", "items", "nodes", 1] }],
+        }),
+    });
+    await expect(partial.listProjectIssueNumbers("https://github.com/orgs/example/projects/1")).resolves.toEqual([4, 9]);
+
+    const unreadable = createGitHub({
+      repoUrl: "https://github.com/example/widgets",
+      fetchImpl: async () =>
+        json({
+          data: {
+            organization: {
+              projectV2: {
+                items: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ content: null }] },
+              },
+            },
+          },
+          errors: [{ message: "Could not resolve to a node" }],
+        }),
+    });
+    await expect(unreadable.listProjectIssueNumbers("https://github.com/orgs/example/projects/1")).rejects.toThrow(
+      /project query failed/i,
+    );
   });
 });
 
