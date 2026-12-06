@@ -1,6 +1,6 @@
 # Phase 1b — Implement the triage agent
 
-The design is accepted. A new session should implement it and should not reopen it.
+Implemented in `pkg/triage`. The design is accepted. Do not reopen it.
 
 Contract: [phase-1-plan.md](phase-1-plan.md). Records: ADR-0004 through ADR-0010, all Accepted.
 

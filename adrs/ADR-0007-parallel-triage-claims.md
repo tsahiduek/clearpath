@@ -18,7 +18,7 @@ Each run generates 12 hex characters, `id`.
 2. The agent reads the issue labels.
 3. If any other `clearpath:c-*` label is present, the agent removes `clearpath:c-<id>`, prints nothing further, exits 0, and does not call a model. It does not add `clearpath:working`.
 4. If `clearpath:c-<id>` is the only claim label, the agent adds `clearpath:working` and continues.
-5. Immediately before the model call, the agent reads the labels again and repeats step 3 if another claim appeared. When it exits at this step it also removes `clearpath:working`.
+5. Immediately before the model call, `load_issue_context` reads the labels again and repeats step 3 if another claim appeared. When it returns `lost` at this step it also removes `clearpath:working`. This read is not a separate tool, so a model cannot skip it.
 
 On a finished route the agent removes `clearpath:working` and `clearpath:c-<id>`.
 

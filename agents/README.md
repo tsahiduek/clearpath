@@ -10,4 +10,4 @@ Stages: `triage`, `design`, `implement`, `review`.
 
 There is no `/prompts` directory. An instance may replace a stage by adding `instances/<project>/agents/<stage>/prompt.md`. That file wins. Otherwise the agent reads the platform file in this tree.
 
-Phase 0 ships the files as placeholders. The approval timeout is specified in `docs/hosted-agents.md` and is not executed by these placeholders.
+`agents/triage/prompt.md` is the Phase 1 model step. `design`, `implement`, and `review` are still placeholders. The approval timeout is specified in `docs/hosted-agents.md`.

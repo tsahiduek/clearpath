@@ -1,0 +1,10 @@
+{
+  "name": "missing-fact",
+  "issue": { "number": 20, "title": "Support guest checkout", "body": "Add guest checkout." },
+  "open_issues": [],
+  "landed": [],
+  "open_linked": [],
+  "open_unlinked": [],
+  "files": [],
+  "expected_route": "needs_info"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "open-pull-request-is-not-shipped",
+  "issue": { "number": 50, "title": "Reject quantity zero", "body": "Quantity zero is accepted." },
+  "open_issues": [],
+  "landed": [],
+  "open_linked": [
+    { "number": 7, "html_url": "https://github.com/example/acme/pull/7", "title": "Reject quantity zero" }
+  ],
+  "open_unlinked": [],
+  "files": [],
+  "expected_route": "spec"
+}

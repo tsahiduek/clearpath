@@ -68,6 +68,8 @@ describe("init-task", () => {
     const status = parse(await fs.readFile(path.join(taskDir, "status.yaml"), "utf8"));
     expect(status.stage).toBe("triage");
     expect(status.approval).toBe("pending");
+    expect(status.route).toBeNull();
+    expect(status.claim_id).toBeNull();
     expect(status.uuid).toBe(dirs[0].slice(0, 36));
     expect(status.project).toBe("acme");
     expect(status.issue_number).toBe(123);

@@ -111,7 +111,7 @@ node pkg/triage/cli.js load_issue_context --project <project> --issue-number 123
 node pkg/triage/cli.js publish_triage --project <project> --issue-number 123 --note <file> --post
 ```
 
-`claim_issue` returning `{"status":"lost"}` ends the run. Otherwise the agent reads the context JSON, writes the note, and runs `publish_triage`. Each command is one process. The model chooses the route between `load_issue_context` and `publish_triage`. The tools themselves stay in the package.
+`claim_issue` returning `{"status":"lost"}` ends the run. `load_issue_context` is the last tool before the model call. After it gathers the lists, it reads the labels again. Another `clearpath:c-*` label makes it remove `clearpath:c-<id>` and `clearpath:working` and return `{"status":"lost"}`. The prompt stops, and the model is not called. Otherwise the agent reads the context JSON, writes the note, and runs `publish_triage`. The model chooses the route between `load_issue_context` and `publish_triage`. The tools themselves stay in the package.
 
 A person on a laptop runs the same commands in a clone of the same branch. The cron is the only difference.
 
@@ -217,7 +217,7 @@ ADR-0007 is the decision.
 2. The agent adds `clearpath:c-<id>`.
 3. The agent reads the labels. If another `clearpath:c-*` label is present, the agent removes its own claim label and exits 0. It does not add `clearpath:working`. It does not call a model.
 4. The agent adds `clearpath:working`, writes `claim_id` into `status.yaml`, and creates the task folder through `init-task` when the folder is missing.
-5. Immediately before the model call, the agent reads the labels again. Another claim label means the agent removes `clearpath:c-<id>` and `clearpath:working`, and exits 0 with no model call.
+5. Immediately before the model call, `load_issue_context` reads the labels again. Another claim label means it removes `clearpath:c-<id>` and `clearpath:working` and returns `lost`. The prompt stops. It does not call a model. There is no second tool for this read.
 
 A finished route removes `clearpath:working` and `clearpath:c-<id>`.
 

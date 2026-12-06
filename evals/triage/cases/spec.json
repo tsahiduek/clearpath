@@ -1,0 +1,10 @@
+{
+  "name": "needs-a-spec",
+  "issue": { "number": 40, "title": "Add cart validation", "body": "Reject a cart whose quantity is below one." },
+  "open_issues": [],
+  "landed": [],
+  "open_linked": [],
+  "open_unlinked": [],
+  "files": [],
+  "expected_route": "spec"
+}

@@ -5,6 +5,8 @@ short_title: null
 folder: null
 stage: triage
 approval: pending
+route: null
+claim_id: null
 issue_number: null
 issue_url: null
 branch: null
