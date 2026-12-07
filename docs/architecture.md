@@ -38,7 +38,7 @@ Design creates the branch and the draft pull request. Phase 0 does not run these
 
 ## Task identity
 
-Every task has a UUID. The task folder is the directory `<instance-home>/tasks/<uuid>-<short-title>/`. The default home is `instances/<project>/` in this repository. It holds the notes and `status.yaml` for one GitHub issue. It is not a branch and not a pull request. Those stay on the writable repository, and the folder records their names. The short title is kebab-case, at most 40 characters, taken from the issue title. The UUID is the durable id. The title segment is for people. [ADR-0004](../adrs/ADR-0004-task-folder-is-the-record.md) proposes keeping this record in git, and letting a later instance move the same folder.
+Every task has a UUID. The task folder is the directory `<instance-home>/tasks/<short-title>-<uuid>/`. The default home is `instances/<project>/` in this repository. It holds the notes and `status.yaml` for one GitHub issue. It is not a branch and not a pull request. Those stay on the writable repository, and the folder records their names. The short title is kebab-case, at most 40 characters, taken from the issue title, and it leads the folder name. The UUID is the durable id and the suffix. [ADR-0004](../adrs/ADR-0004-task-folder-is-the-record.md) proposes keeping this record in git, and letting a later instance move the same folder.
 
 `status.yaml` starts at `stage: triage` and `approval: pending`. `branch` and `draft_pr_url` stay null until Design.
 

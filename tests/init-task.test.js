@@ -58,11 +58,14 @@ describe("init-task", () => {
 
     const dirs = await listTaskDirs(root, "acme");
     expect(dirs).toHaveLength(1);
-    expect(dirs[0]).toMatch(/^[0-9a-f-]{36}-add-cart-validation$/);
+    expect(dirs[0]).toMatch(/^add-cart-validation-[0-9a-f-]{36}$/);
 
     const taskDir = path.join(root, "instances", "acme", "tasks", dirs[0]);
-    for (const rel of ["status.yaml", "triage.md", "design.md", "implement.md", "review.md", "approvals/.gitkeep", "artifacts/.gitkeep"]) {
+    for (const rel of ["status.yaml", "triage.md"]) {
       await fs.access(path.join(taskDir, rel));
+    }
+    for (const rel of ["design.md", "implement.md", "review.md", "approvals/.gitkeep", "artifacts/.gitkeep"]) {
+      await expect(fs.access(path.join(taskDir, rel))).rejects.toThrow();
     }
 
     const status = parse(await fs.readFile(path.join(taskDir, "status.yaml"), "utf8"));
@@ -70,7 +73,7 @@ describe("init-task", () => {
     expect(status.approval).toBe("pending");
     expect(status.route).toBeNull();
     expect(status.claim_id).toBeNull();
-    expect(status.uuid).toBe(dirs[0].slice(0, 36));
+    expect(status.uuid).toBe(dirs[0].slice(-36));
     expect(status.project).toBe("acme");
     expect(status.issue_number).toBe(123);
     expect(status.short_title).toBe("add-cart-validation");
@@ -111,8 +114,8 @@ describe("init-task", () => {
     expect((await runScript("init-task.mjs", taskArgs({ issueNumber: 2, issueUrl: "https://github.com/example/acme/issues/2", shortTitle: "second-issue" }), { root })).code).toBe(0);
     const dirs = await listTaskDirs(root, "acme");
     expect(dirs).toHaveLength(2);
-    expect(dirs.some((name) => name.endsWith("-first-issue"))).toBe(true);
-    expect(dirs.some((name) => name.endsWith("-second-issue"))).toBe(true);
+    expect(dirs.some((name) => name.startsWith("first-issue-"))).toBe(true);
+    expect(dirs.some((name) => name.startsWith("second-issue-"))).toBe(true);
   });
 
   it("fails when the instance does not exist", async () => {

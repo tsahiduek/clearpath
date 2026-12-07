@@ -54,7 +54,7 @@ ADR-0002's overrides are relative to the instance home. On the default home that
 ## Decision
 
 1. The record of a task is a folder of files in git. Phase 1 does not write the record to Jira, Monday, or any other tracker.
-2. One GitHub issue has one folder: `<instance-home>/tasks/<uuid>-<short-title>/`. `<uuid>` is the durable id. `<short-title>` is the issue title in kebab-case, at most 40 characters.
+2. One GitHub issue has one folder: `<instance-home>/tasks/<short-title>-<uuid>/`. `<short-title>` is the issue title in kebab-case, at most 40 characters, and it leads the name so a directory listing shows the task. `<uuid>` is the durable id and the suffix, so two issues with the same title stay distinct. Task create copies `triage.md` from the platform template and writes `status.yaml`. `design.md`, `implement.md`, and `review.md` are created by those stages, not as empty files at create time. An instance template override is copied whole.
 3. The default instance home is `instances/<project>/` in the ClearPath repository.
 4. An instance may later set `record.home` to `dedicated` or `target`. Phase 1 stores the field and runs only `central`.
 5. Accepting this ADR supersedes ADR-0003's rule that instance data cannot live in the target app repository. The default remains the ClearPath repository. The target app is allowed when that instance sets `home: target`.

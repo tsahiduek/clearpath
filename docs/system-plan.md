@@ -29,7 +29,7 @@ These are already decided. Later phases use them as they are.
 | Platform repo | Public [tsahiduek/clearpath](https://github.com/tsahiduek/clearpath), MIT. Local checkout `~/dev/clearpath`. |
 | Instance data | Lives in this repo under `instances/<project>/`. The target app repo is external. Config stores URLs only. |
 | Example target | Medusa is an example of an external app (`instances/medusa/` pointing at that app's repo). It is not a built-in instance, and this repo does not ship `instances/medusa/`. |
-| Naming | Instance folder is the project name. Task folder is `<uuid>-<short-title>`. Branch is `clearpath/<project>/<short-title>` on the writable target. |
+| Naming | Instance folder is the project name. Task folder is `<short-title>-<uuid>`. Branch is `clearpath/<project>/<short-title>` on the writable target. |
 | Stage prompts | `agents/<stage>/prompt.md`. An instance may override that file with `instances/<project>/agents/<stage>/prompt.md`. There is no `/prompts` directory. |
 | Issue intake | One hosted agent run per GitHub issue event. That run handles only that issue. |
 | Task create | Idempotent on the GitHub issue number recorded in `status.yaml`. A duplicate event finds the task and exits 0. |
@@ -38,7 +38,7 @@ These are already decided. Later phases use them as they are.
 | Next phase | Always a GitHub issue on this repo, so an agent can be invoked here. |
 | Tooling | Node.js ESM, npm, Vitest, YAML config. |
 | Auth | URLs only in the repo. Push and pull requests go only to the writable target. Credentials live in GitHub Actions or Cursor secrets. The credential type is a later ADR. |
-| Templates | `/templates/instance` and `/templates/task` are copied at init. Teams may override after copy. Template updates do not rewrite existing instances (ADR-0002). |
+| Templates | Instance init copies `/templates/instance`. Task init copies `triage.md` from `/templates/task` and writes `status.yaml`. An instance may override either template. Template updates do not rewrite existing instances (ADR-0002). |
 | ADRs | Platform ADRs in `adrs/`. Instance notes in `instances/<project>/memory/decisions.md`. |
 
 ---
@@ -102,9 +102,9 @@ npm run init:task -- \
   --short-title <short-title>
 ```
 
-`<short-title>` is kebab-case from the issue title, at most 40 characters. The UUID is the durable id. The title segment is for people.
+`<short-title>` is kebab-case from the issue title, at most 40 characters. It leads the folder name. The UUID is the durable id and the suffix.
 
-Path: `instances/<project>/tasks/<uuid>-<short-title>/`
+Path: `instances/<project>/tasks/<short-title>-<uuid>/`
 
 | Path | Purpose |
 |------|---------|
@@ -115,6 +115,8 @@ Path: `instances/<project>/tasks/<uuid>-<short-title>/`
 | `review.md` | Phase 4 verification summary |
 | `approvals/` | Snapshots of approval requests and human replies |
 | `artifacts/` | Extra outputs |
+
+Task create writes `status.yaml` and `triage.md`. The other notes and `approvals/` appear when that stage runs.
 
 `status.yaml` fields used by every stage:
 
