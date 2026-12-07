@@ -123,9 +123,9 @@ The runner is a short prompt stored at apply time. It is not a copy of `agents/d
 `request_triage_approval`, `read_design_review`, `block_design`, `resume_design`, and `mark_fast_track` do not call a model. `next_design` does not call a model. It returns the oldest task that needs a model, by `updated_at`, then by lowest issue number:
 
 - `gate_design` would return `ready` (a spec triage that is approved, and no draft pull request yet)
-- or `approval` is `changes_requested`
+- or `approval` is `changes_requested` and `approvals/design-revision-*.md` exists
 
-A task that is `waiting`, `approved`, `blocked`, or `refused` is not returned.
+A `changes_requested` task with no revision file is skipped. It stays `changes_requested`, and its `updated_at` stays put, so a later task can be picked. A task that is `waiting`, `approved`, `blocked`, or `refused` is not returned.
 
 A person on a laptop runs the same commands. The cron is the only difference. `git_branch` defaults to `main`. Applying needs `CURSOR_TOKEN` and is done by the person who holds it. This phase does not apply it.
 
@@ -208,7 +208,7 @@ Heading order is fixed. `areas` and `tests` render as a bullet list. An empty `r
 
 ## Branch and draft pull request
 
-`publish_design` lists branch names on the target and calls `taskBranchName`. The name is `clearpath/<project>/<short-title>`. The suffix `-<first 8 characters of the uuid>` appears only when that name is already taken. When the suffixed name is taken too, `taskBranchName` throws and Design writes nothing.
+`publish_design` lists branch names on the target and calls `taskBranchName` before it writes `design.md`. The name is `clearpath/<project>/<short-title>`. The suffix `-<first 8 characters of the uuid>` appears only when that name is already taken. When the suffixed name is taken too, `taskBranchName` throws and Design writes nothing, including no `design.md`.
 
 The branch is created through the GitHub Git Data API, without a clone:
 
@@ -231,13 +231,14 @@ The pull request is then:
 Write order:
 
 1. Pass the gate and the spec check. A failure here writes nothing, except the gate's `approval: approved` when an approve comment was found.
-2. Write `design.md`.
-3. When `branch` is null, create the branch, then store the name.
-4. When `draft_pr_url` is null, open the draft pull request, then store the URL, `stage`, and `approval: pending`.
-5. Write the snapshot under `approvals/`.
-6. When `--post` is set, comment.
+2. Resolve the branch name when `status.branch` is null. A throw from `taskBranchName` writes nothing.
+3. Write `design.md`.
+4. When `branch` is null, create the branch, then store the name.
+5. When `draft_pr_url` is null, open the draft pull request, then store the URL, `stage`, and `approval: pending`.
+6. When `--post` is set, post each comment that is not already on GitHub. The approval request is missing when the pull request has no comment that starts with `## Design approval`. The issue pointer is missing when the issue has no comment that starts with `Design opened a draft pull request:`.
+7. Write `approvals/design-request-<yyyyMMddTHHmmssZ>.md` after those posts succeed. When `--post` is omitted, write that snapshot here and do not post.
 
-A GitHub failure after step 2 keeps `design.md`. A retry reuses a stored `branch` and a stored `draft_pr_url`. It does not create a second branch or a second pull request.
+A GitHub failure after step 3 keeps `design.md`. A retry reuses a stored `branch` and a stored `draft_pr_url`. It does not create a second branch or a second pull request. A failed comment post exits non-zero and leaves the snapshot unwritten. The next `publish_design --post` sends only the missing comment.
 
 An empty title uses `Design: <short-title>`.
 
@@ -287,20 +288,22 @@ Without `--post`, the pull request is still opened and the snapshot is still wri
 
 `approve` and `revise` match the whole first line after trimming, case-insensitive. `approve the design` does not count.
 
+When more than one qualifying comment or review is newer than `updated_at`, the newest wins. A comment uses `created_at`. A review uses `submitted_at`. When two share that timestamp, `revise` or `CHANGES_REQUESTED` wins over `approve` or `APPROVED`. `resume_design` uses this same rule.
+
 The revision file is the text the next design pass must follow. A `revise` comment stores the body after the first line. A `CHANGES_REQUESTED` review stores the review body. Both require the author's write access. A review is not an issue comment, so the review body is copied on its own. An empty body still writes the file, with the single line `(no text)`. `load_design_context` reads the newest of these files. It does not look only at issue comments.
 
 ### Revision
 
-A picked revision runs the model again. The model follows the revision file. `publish_design` updates `design.md` and the pull request body, writes a new snapshot, and sets `approval` back to `pending`. The branch name and `draft_pr_url` stay. The empty commit is not repeated. When `approval` is `changes_requested` and the revision file is missing, `publish_design` writes nothing.
+A picked revision runs the model again. The model follows the revision file. `publish_design` updates `design.md` and the pull request body, writes a new snapshot, and sets `approval` back to `pending`. The branch name and `draft_pr_url` stay. The empty commit is not repeated. When `approval` is `changes_requested` and the revision file is missing, `publish_design` writes nothing. `next_design` does not pick that task.
 
 ### Timeout
 
-`block_design` does not call a model. For each task with `stage: design`, `approval: pending`, and a `draft_pr_url`, when the elapsed time from `updated_at` is greater than or equal to `github.approval_timeout_hours` (default 72), it:
+`block_design` does not call a model. For a task with `approval: pending` and a `draft_pr_url`, when `stage` is `design` and the elapsed time from `updated_at` is greater than or equal to `github.approval_timeout_hours` (default 72), it does the following. When `stage` is already `blocked` and the timeout comment is absent, it starts at step 3.
 
-1. Sets `stage: blocked`. Leaves `approval` as `pending`.
+1. Sets `stage: blocked` when it is not already blocked. Leaves `approval` as `pending`.
 2. Sets `blocked.reason` to `approval timeout`, `blocked.decision` to `approve this design or ask for a revision`, `blocked.who_must_answer` to `a person with write access to the target repository`, and `blocked.choices` to exactly `approve` and `revise`.
-3. Writes `approvals/design-timeout-<yyyyMMddTHHmmssZ>.md` with the comment below.
-4. When `--post` is set, posts that comment once on the draft pull request.
+3. When `--post` is set and the pull request has no comment that starts with `## Design: approval timed out`, posts that comment.
+4. Writes `approvals/design-timeout-<yyyyMMddTHHmmssZ>.md` after that post succeeds. When `--post` is omitted and that snapshot is absent, writes it in this step and does not post.
 
 ```markdown
 ## Design: approval timed out
@@ -314,7 +317,7 @@ Choices:
 The task folder, the branch, and this draft pull request stay.
 ```
 
-The branch, the draft pull request URL, and the task folder stay. A second run sees `stage: blocked` and does not post again.
+The branch, the draft pull request URL, and the task folder stay. A later run that finds the timeout comment does not post again. A later `--post` run that finds `stage: blocked` and no such comment posts once.
 
 A task one minute inside the window is left pending.
 
@@ -375,16 +378,16 @@ An instance may replace the file with `instances/<project>/agents/design/prompt.
 1. An approved `spec` task renders `design.md` with the headings in order, a `Triage:` line pointing at that task's `triage.md`, and `Issue:` and `Task:` lines. `risks: []` renders `None.`
 2. A note missing `problem`, `constraints`, `proposed_change`, `areas`, or `tests` writes nothing and creates no branch and no pull request. The command exits non-zero.
 3. The branch name is `clearpath/<project>/<short-title>` when the stand-in does not already have it. `status.branch` is that name. `draft_pr_url` is the stand-in URL. `stage` is `design`. `approval` is `pending`.
-4. When `clearpath/<project>/<short-title>` already exists, the name gains `-<first 8 characters of the uuid>`. When that suffixed name also exists, nothing is written.
+4. When `clearpath/<project>/<short-title>` already exists, the name gains `-<first 8 characters of the uuid>`. When that suffixed name also exists, nothing is written, including no `design.md`.
 5. The draft pull request body equals `design.md`. The pull request is draft. The base is the default branch. The head is the branch name. The stand-in received one empty commit whose tree is the default-branch tree.
-6. A second publish while `approval` is `pending` does not create a second branch or a second pull request.
+6. A second publish while `approval` is `pending` does not create a second branch or a second pull request. With `--post`, if the pull request has no comment that starts with `## Design approval`, that call posts the missing comment and still does not open another pull request.
 7. `approval: pending` and no `approve` comment: `gate_design` returns `waiting`, `publish_design` writes nothing, and `branch` and `draft_pr_url` stay null. The command exits 0.
 8. `route` of `needs_info`, `already_resolved`, or `duplicate` returns `refused` and writes nothing.
 9. An issue comment `approve` at or after `updated_at`, from a user whose permission is `write`, `maintain`, or `admin`, makes the gate return `ready` and sets `approval: approved` while `stage` stays `triage`. The same comment from `read`, `triage`, or a missing user does not. A comment `approve the design` does not. `author_association` is not consulted.
 10. `stage: design` and `approval: changes_requested`, with a revision file, updates `design.md` and the same pull request body, keeps the branch and the URL, sets `approval` back to `pending`, and does not create another empty commit. The same state with no revision file writes nothing.
-11. With the clock at exactly `approval_timeout_hours` after `updated_at`, `block_design --post` sets `stage: blocked`, fills the four `blocked` fields, stores exactly the choices `approve` and `revise`, names a person with write access as who must answer, posts one comment, and keeps `branch` and `draft_pr_url`. A second call does not post again. One minute earlier, the task stays `pending`.
-12. `resume_design` with no reply leaves the task blocked. A reply `approve`, or a review state `APPROVED`, from a user with write access clears `blocked.*`, sets `stage: design` and `approval: approved`, and leaves `design.md` unchanged. A reply `revise` plus text, or a review state `CHANGES_REQUESTED`, from a user with write access clears `blocked.*`, sets `approval: changes_requested`, and writes a revision file whose body is that text. Any other reply, including a note from a user with write access, leaves the task blocked and writes no revision file. The same replies and reviews from a user without write access leave the task blocked and write no revision file.
-13. `read_design_review` sets `approval: approved` on an `APPROVED` review or an `approve` comment only when the author has write access. A `revise` comment and a `CHANGES_REQUESTED` review each set `changes_requested` and write a revision file only when the author has write access. The review file's body is the review body, and `load_design_context` returns that body. An `APPROVED` review, a `CHANGES_REQUESTED` review, or an `approve` or `revise` comment from a user without write access returns `waiting` and writes no revision file. Another comment returns `waiting`.
+11. With the clock at exactly `approval_timeout_hours` after `updated_at`, `block_design --post` sets `stage: blocked`, fills the four `blocked` fields, stores exactly the choices `approve` and `revise`, names a person with write access as who must answer, posts one comment, and keeps `branch` and `draft_pr_url`. A later call does not post again once that comment exists. A later `--post` call posts once when `stage` is `blocked` and the comment is absent. One minute earlier, the task stays `pending`.
+12. `resume_design` with no reply leaves the task blocked. A reply `approve`, or a review state `APPROVED`, from a user with write access clears `blocked.*`, sets `stage: design` and `approval: approved`, and leaves `design.md` unchanged. A reply `revise` plus text, or a review state `CHANGES_REQUESTED`, from a user with write access clears `blocked.*`, sets `approval: changes_requested`, and writes a revision file whose body is that text. Any other reply, including a note from a user with write access, leaves the task blocked and writes no revision file. The same replies and reviews from a user without write access leave the task blocked and write no revision file. When both an approval and a revision are newer than `updated_at`, the newer timestamp wins, and equal timestamps choose the revision.
+13. `read_design_review` sets `approval: approved` on an `APPROVED` review or an `approve` comment only when the author has write access. A `revise` comment and a `CHANGES_REQUESTED` review each set `changes_requested` and write a revision file only when the author has write access. The review file's body is the review body, and `load_design_context` returns that body. When both an approval and a revision are newer than `updated_at`, the newer timestamp wins, and equal timestamps choose the revision. An `APPROVED` review, a `CHANGES_REQUESTED` review, or an `approve` or `revise` comment from a user without write access returns `waiting` and writes no revision file. Another comment returns `waiting`.
 14. `mark_fast_track` adds `clearpath:fast-track` when `approval` is `approved` and the pull request is open. `stage` stays `design` and `draft_pr_url` stays. The stand-in records no merge call. An open pull request with `approval: pending` gains no label. A merged pull request gains no label and the tool returns `merged`.
 15. `publish_design` does not add `clearpath:fast-track` and does not change `triage.md`.
 16. `record.kind` other than `git`, `record.home` other than `central`, or `github.draft_pr_for_design` other than `true`, exits with an error that names the field, before any write.
@@ -392,6 +395,7 @@ An instance may replace the file with `instances/<project>/agents/design/prompt.
 18. A failed pull-request create after `design.md` is written keeps the file and the branch name, leaves `draft_pr_url` null, and a retry opens one pull request on that same branch.
 19. The platform prompt contains the six section names, tells the agent to stop unless the gate is `ready` or `revise`, tells it to stop when a revision has no `revision` text, and tells it not to merge and not to add `clearpath:fast-track`.
 20. `request_triage_approval --post` on an unapproved spec posts one issue comment that tells a person with write access to reply with a first line `approve`, writes a snapshot, and leaves `branch` and `draft_pr_url` null. A second call does not post again. The Phase 1 spec comment text is not changed.
+21. `next_design` skips a `changes_requested` task that has no `approvals/design-revision-*.md` and returns the next eligible task. The skipped task stays `changes_requested`.
 
 ---
 
