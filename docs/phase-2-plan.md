@@ -27,10 +27,10 @@ Phase 1 is accepted and implemented in `pkg/triage`. This plan does not change i
 The folder is the one Phase 1 created for the issue:
 
 ```text
-instances/<project>/tasks/<uuid>-<short-title>/
+instances/<project>/tasks/<short-title>-<uuid>/
 ```
 
-`design.md` is written in that folder. `triage.md` stays as triage wrote it. `implement.md` and `review.md` stay as they are. The branch and the draft pull request live on `target.repo_url`. The folder stores the branch name and the pull request URL.
+`design.md` is created in that folder when Design publishes. Task create writes `status.yaml` and `triage.md` only. `triage.md` stays as triage wrote it. Design does not create `implement.md` or `review.md`. The branch and the draft pull request live on `target.repo_url`. The folder stores the branch name and the pull request URL.
 
 ---
 
@@ -170,7 +170,7 @@ The rendered file is UTF-8 LF with a trailing newline:
 # Design
 
 Issue: https://github.com/example/acme/issues/123
-Triage: instances/acme/tasks/<uuid>-<short-title>/triage.md
+Triage: instances/acme/tasks/<short-title>-<uuid>/triage.md
 Task: <uuid>
 
 ## Problem
@@ -415,7 +415,7 @@ An eval fails when `problem`, `constraints`, or `proposed_change` is empty, when
 - Mark ADR-0011, ADR-0012, and ADR-0013 Accepted.
 - In `docs/hosted-agents.md`, say a person or a schedule runs `pkg/design`, and that hosted apply waits on the credential ADR.
 
-`templates/task/design.md` and `templates/task/status.yaml` already have the fields this phase fills. Implementation leaves those templates in place.
+`templates/task/status.yaml` already has the fields this phase fills. `templates/task/design.md` remains the shape reference. Task create does not copy it. `publish_design` creates `design.md`, and creates `approvals/` when that directory is absent.
 
 ## Implementation checklist (after this plan is approved)
 
