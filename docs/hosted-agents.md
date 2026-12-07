@@ -9,7 +9,7 @@ Phase 0b locks the operating model. This repository ships the docs and idempoten
 3. **One hosted agent run per GitHub issue event** on the writable repository. That run handles only that issue.
 4. On start, the run calls task init. Task init is idempotent on the issue number stored in `status.yaml`. A duplicate event finds the task and exits 0.
 5. The run reads `instances/<project>/config.yaml` for `instance.repo_url` and `target.repo_url`. It may clone or attach the app repository as a second checkout. That checkout is never nested under `instances/`.
-6. Artifacts go in `instances/<project>/tasks/<uuid>-<short-title>/`.
+6. Artifacts go in `instances/<project>/tasks/<short-title>-<uuid>/`.
 7. Stage instructions: `instances/<project>/agents/<stage>/prompt.md` if present, otherwise `agents/<stage>/prompt.md`.
 
 Phase 0 does not poll for issues, and a person does not create task folders by hand. That sentence is the Phase 0 rule. Phase 1 is `pkg/triage`: a person or a schedule runs `node pkg/triage/cli.js`. The cron that starts a cloud agent is `terraform/automations/triage/`. Applying it needs a Cursor credential and is left to the person who holds it.

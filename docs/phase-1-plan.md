@@ -27,10 +27,10 @@ The agent is the package plus the model call. The package is part of the agent. 
 The task folder is a directory of files, one per GitHub issue. The default place is this repository:
 
 ```text
-instances/<project>/tasks/<uuid>-<short-title>/
+instances/<project>/tasks/<short-title>-<uuid>/
 ```
 
-Example: `instances/acme/tasks/550e8400-e29b-41d4-a716-446655440000-add-cart-validation/`.
+Example: `instances/acme/tasks/add-cart-validation-550e8400-e29b-41d4-a716-446655440000/`.
 
 `status.yaml` stores the issue number, the route, the claim id, and, once Design exists, the branch name and the pull request URL. `triage.md` stores the triage note. Later phases write `design.md`, `implement.md`, and `review.md` in the same directory.
 

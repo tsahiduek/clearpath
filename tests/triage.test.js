@@ -99,7 +99,7 @@ describe("triage", () => {
 
   it("writes a spec note into that task folder and sets the spec label", async () => {
     const { root, github, taskDir } = await claimed([issue(10, "2026-01-01T00:00:00Z", ["bug", "clearpath:ready-for-triage"])]);
-    const beforeDesign = await fs.readFile(path.join(taskDir, "design.md"), "utf8");
+    await expect(fs.access(path.join(taskDir, "design.md"))).rejects.toThrow();
     const notePath = await writeNote(root, specNote());
     const published = await publishTriage({ project: "widgets", issueNumber: 10, notePath, root, github });
     expect(published.route).toBe("spec");
@@ -128,7 +128,7 @@ describe("triage", () => {
     const labels = live(github, 10).labels;
     expect(labels).toContain("clearpath:spec");
     expect(labels.some((label) => label === "clearpath:working" || label.startsWith("clearpath:c-") || label === "clearpath:ready-for-triage")).toBe(false);
-    expect(await fs.readFile(path.join(taskDir, "design.md"), "utf8")).toBe(beforeDesign);
+    await expect(fs.access(path.join(taskDir, "design.md"))).rejects.toThrow();
     expect(await listTaskDirs(root, "widgets")).toHaveLength(1);
   });
 
@@ -310,7 +310,8 @@ describe("triage", () => {
 
   it("leaves design.md unchanged and keeps an existing draft_pr_url", async () => {
     const { root, github, taskDir } = await claimed([issue(10, "2026-01-01T00:00:00Z", ["bug"])]);
-    const design = await fs.readFile(path.join(taskDir, "design.md"), "utf8");
+    const design = "# Design\n\nexisting\n";
+    await fs.writeFile(path.join(taskDir, "design.md"), design);
     const statusFile = path.join(taskDir, "status.yaml");
     const status = parse(await fs.readFile(statusFile, "utf8"));
     status.draft_pr_url = "https://github.com/example/widgets/pull/15";

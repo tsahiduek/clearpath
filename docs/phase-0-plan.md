@@ -12,7 +12,7 @@
 |-------|----------|
 | Platform repo | New **public** repo `https://github.com/tsahiduek/clearpath`, **MIT**. Local checkout `~/dev/clearpath`. **Not** inside the target app repo. |
 | Instance | The instance is the ClearPath folder `instances/<project>/`. It holds that project's config, memory, rules, and tasks. Its config stores `instance.repo_url` (the git repository that holds the instance) and `target.repo_url` (the app repository ClearPath changes). No ClearPath data lives in the app repo. **No tokens.** |
-| Naming | Drop the word **slug**. Instance folder = **project name**. Task folder = `<uuid>-<short-title>`. Branch = `clearpath/<project>/<short-title>` on the writable target. |
+| Naming | Drop the word **slug**. Instance folder = **project name**. Task folder = `<short-title>-<uuid>`. Branch = `clearpath/<project>/<short-title>` on the writable target. |
 | Stage prompts | **No `/prompts`**. Stage instructions live at `agents/<stage>/prompt.md`. An instance may override that file. |
 | Approval timeout | **Actionable, not silent.** On expiry: post **one** comment naming the blocked decision, who must answer, and the two choices; set task status `blocked`; **stop**. Do **not** discard folder, branch, or draft PR. A human reply clears `blocked` and **restarts the stage**. No silent retry. |
 | Instance init | A **person** runs it **once** per target repo. |
@@ -33,7 +33,7 @@ ClearPath is a **delivery system template** (not a CI pipeline). It turns a GitH
 - The **platform template** lives in **`tsahiduek/clearpath`** (greenfield, public, MIT).
 - An **instance** is a folder under `/instances/<project>/` inside the ClearPath repo. That folder holds all instance-specific data and points at an external target app repo, `<target-repo-url>`.
 - The target repo is the app ClearPath works on. It is not itself an instance, it is never nested inside ClearPath, and it does not store ClearPath configuration.
-- Every task gets a **UUID**, folder `/instances/<project>/tasks/<uuid>-<short-title>/`, and its own **branch** on the writable repository.
+- Every task gets a **UUID**, folder `/instances/<project>/tasks/<short-title>-<uuid>/`, and its own **branch** on the writable repository.
 - Stages: **Triage → Design → Implement → Review/Release**, each with a human approval loop.
 - **Design** creates the branch and a **draft PR** that captures the design.
 - Significant decisions are recorded as **ADRs** under `/adrs`.
@@ -149,14 +149,14 @@ instances/<project>/                # project name = folder name
 │   └── <stage>/
 │       └── prompt.md               # if present, wins over platform default
 └── tasks/
-    └── <uuid>-<short-title>/
+    └── <short-title>-<uuid>/
 ```
 
 The project name is the folder name: `instances/<project>/`.
 
 ### 3.2 Task folder layout
 
-Path: `/instances/<project>/tasks/<uuid>-<short-title>/`
+Path: `/instances/<project>/tasks/<short-title>-<uuid>/`
 
 | Path | Purpose |
 |------|---------|
@@ -168,7 +168,7 @@ Path: `/instances/<project>/tasks/<uuid>-<short-title>/`
 | `approvals/` | Snapshots of approval requests & human responses |
 | `artifacts/` | Extra outputs |
 
-**`<short-title>`:** kebab-case from the issue title (max ~40 chars). Used in the **folder name** and the **branch name**. UUID remains the durable identity; the title segment is for humans.
+**`<short-title>`:** kebab-case from the issue title (max ~40 chars). It leads the **folder name** and is the last segment of the **branch name**. UUID remains the durable identity and the folder suffix.
 
 **`status.yaml` fields:**
 
@@ -318,7 +318,7 @@ node scripts/init-task.mjs \
 1. Require existing instance `instances/<project>/`.
 2. Scan `tasks/*/status.yaml` for matching `issue_number`.
 3. If found → **exit 0** (idempotent; duplicate event).
-4. Else generate UUID, create `tasks/<uuid>-<short-title>/` from `templates/task/` (or instance override of that template if present).
+4. Else generate UUID, create `tasks/<short-title>-<uuid>/`, and copy `triage.md` from `templates/task/` (or copy the instance override of that template when present).
 5. Write `status.yaml` with `issue_number`, `short_title`, `stage: triage`, `approval: pending`.
 6. Branch fields remain `null` until Design.
 
@@ -368,7 +368,7 @@ Documented in `docs/instance-config.md` for debugging only. Supported paths: per
 
 ### 8.2 `init-task.test.js`
 
-1. Creates `instances/<project>/tasks/<uuid>-<short-title>/` with required files.
+1. Creates `instances/<project>/tasks/<short-title>-<uuid>/` with required files.
 2. `status.yaml` has `stage: triage`, `approval: pending`, matching `uuid`, `project`, `issue_number`, `short_title`.
 3. Second call with the same `issue_number` is idempotent (no second folder; exit 0).
 4. Fails if instance missing.
@@ -481,7 +481,7 @@ Positive, negative, and follow-on effects.
 3. **Trigger model:** one hosted agent run **per GitHub issue event** for the target repository. That run handles **only that issue**.
 4. On start, the run calls task init (idempotent on `issue_number`). Duplicate events find the existing task and exit.
 5. Agent reads `instances/<project>/config.yaml` for `instance.repo_url` and `target.repo_url`. Clone/attach the app repository as a second checkout (never nested under `instances/`).
-6. Artifacts write to `instances/<project>/tasks/<uuid>-<short-title>/`.
+6. Artifacts write to `instances/<project>/tasks/<short-title>-<uuid>/`.
 7. Stage instructions: `instances/<project>/agents/<stage>/prompt.md` if present, else `agents/<stage>/prompt.md`.
 8. Document in `docs/hosted-agents.md`. Phase 0b for scaffolding is **docs + init-task idempotency**; full GitHub event wiring can land when agents exist, but the plan locks the model now.
 

@@ -96,7 +96,7 @@ Behavior:
 
 1. Scan `instances/<project>/tasks/*/status.yaml` for `issue_number`.
 2. If found, print the existing folder and exit 0. The folder is not modified.
-3. Otherwise copy `/templates/task`, or `instances/<project>/templates/task/` when that directory exists, to `tasks/<uuid>-<short-title>/`.
+3. Otherwise copy `triage.md` from `/templates/task` to `tasks/<short-title>-<uuid>/` and write `status.yaml`. `design.md`, `implement.md`, and `review.md` are added by those stages. When `instances/<project>/templates/task/` exists, copy that directory instead, including every file in it.
 4. Write `status.yaml` with `stage: triage`, `approval: pending`, `route: null`, `claim_id: null`, and `branch: null`.
 
 Branch names, when Design creates them later:

@@ -60,11 +60,21 @@ export async function initTask({
     throw new ClearPathError(`Missing task template at ${source}`);
   }
 
-  const folder = `${uuid}-${title}`;
+  const folder = `${title}-${uuid}`;
   const destination = path.join(tasksPath, folder);
-  await fs.cp(source, destination, { recursive: true });
-  await fs.mkdir(path.join(destination, "approvals"), { recursive: true });
-  await fs.mkdir(path.join(destination, "artifacts"), { recursive: true });
+  const usingPlatform = source === platform;
+  await fs.cp(source, destination, {
+    recursive: true,
+    filter(src) {
+      if (!usingPlatform) return true;
+      const rel = path.relative(source, src);
+      return rel === "" || rel === "triage.md";
+    },
+  });
+  if (!usingPlatform) {
+    await fs.mkdir(path.join(destination, "approvals"), { recursive: true });
+    await fs.mkdir(path.join(destination, "artifacts"), { recursive: true });
+  }
 
   const timestamp = utcTimestamp(now);
   const status = {
