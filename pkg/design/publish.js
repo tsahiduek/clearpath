@@ -106,12 +106,11 @@ export async function publishDesign({
     );
   } else if (revising) {
     await gh.updatePull(pullNumberFromUrl(task.status.draft_pr_url), { body: markdown });
-  }
-
-  await sendApprovalComments(gh, task, { post, now, forceSnapshot: true });
-  if (revising) {
+    await writeRequestSnapshot(task, markdown, now);
     task.status = await writeStatus(task, { approval: "pending", stage: "design", route: "spec" }, now);
   }
+
+  await sendApprovalComments(gh, task, { post, now, forceSnapshot: !revising });
   return {
     status: "published",
     issue_number: Number(task.status.issue_number),
