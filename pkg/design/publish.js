@@ -86,6 +86,7 @@ export async function publishDesign({
     task.status = await writeStatus(task, { branch }, now);
   }
 
+  const revising = Boolean(task.status.draft_pr_url) && gate.status === "revise";
   if (!task.status.draft_pr_url) {
     const pull = await gh.createPull({
       title,
@@ -103,12 +104,14 @@ export async function publishDesign({
       },
       now,
     );
-  } else if (gate.status === "revise") {
+  } else if (revising) {
     await gh.updatePull(pullNumberFromUrl(task.status.draft_pr_url), { body: markdown });
-    task.status = await writeStatus(task, { approval: "pending", stage: "design", route: "spec" }, now);
   }
 
   await sendApprovalComments(gh, task, { post, now, forceSnapshot: true });
+  if (revising) {
+    task.status = await writeStatus(task, { approval: "pending", stage: "design", route: "spec" }, now);
+  }
   return {
     status: "published",
     issue_number: Number(task.status.issue_number),

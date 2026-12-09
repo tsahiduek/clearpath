@@ -224,6 +224,32 @@ describe("design", () => {
     expect(after.approval).toBe("pending");
   });
 
+  it("writes the revised snapshot before approval returns to pending", async () => {
+    const world = await setup();
+    await publishReady(world);
+    const first = await listFiles(world.taskDir, "design-request-");
+    await patchStatus(world.statusPath, { approval: "changes_requested", stage: "design" });
+    await fs.writeFile(path.join(world.taskDir, "approvals", "design-revision-20260102T000000Z.md"), "Use Close.\n");
+    const notePath = await writeNote(world.root, specNote({ problem: "A revised problem." }));
+    world.github.state.failComment = true;
+    await expect(
+      publishDesign(input(world, { notePath, post: true, now: new Date("2026-12-10T00:00:00Z") })),
+    ).rejects.toThrow(/comment failed/);
+    expect((await readStatus(world)).approval).toBe("changes_requested");
+    expect(await listFiles(world.taskDir, "design-request-")).toEqual(first);
+    expect(await newestFile(world.taskDir, "design-request-")).not.toContain("A revised problem.");
+
+    world.github.state.failComment = false;
+    await publishDesign(input(world, { notePath, post: true, now: new Date("2026-12-10T01:00:00Z") }));
+    const revised = await listFiles(world.taskDir, "design-request-");
+    expect(revised).toHaveLength(2);
+    expect(await newestFile(world.taskDir, "design-request-")).toContain("A revised problem.");
+    expect((await readStatus(world)).approval).toBe("pending");
+
+    await publishDesign(input(world, { notePath, post: true, now: new Date("2026-12-10T02:00:00Z") }));
+    expect(await listFiles(world.taskDir, "design-request-")).toEqual(revised);
+  });
+
   it("blocks at the timeout and posts the comment once", async () => {
     const world = await setup();
     await publishReady(world);
