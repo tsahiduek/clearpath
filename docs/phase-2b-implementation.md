@@ -1,6 +1,6 @@
 # Phase 2b — Implement the design agent
 
-The design is accepted. Implement it from the checklist below. Do not reopen the plan.
+Implemented in `pkg/design`. The design is accepted. Do not reopen it.
 
 Contract: [phase-2-plan.md](phase-2-plan.md). Records: ADR-0011, ADR-0012, and ADR-0013, all Accepted.
 

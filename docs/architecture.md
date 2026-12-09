@@ -18,7 +18,8 @@ Two roots:
 ```text
 adrs/           platform decisions
 agents/         default stage instructions at agents/<stage>/prompt.md
-pkg/triage/     triage agent package (Phase 1 plan; not implemented yet)
+pkg/triage/     triage tools
+pkg/design/     design tools
 scripts/        init-instance (a person, once) and init-task (one issue event)
 instances/      one folder per target; the only place for target-specific data
 docs/           architecture, config, hosted usage
@@ -32,9 +33,7 @@ Significant platform decisions are ADRs under `/adrs`. Instance notes stay in `i
 
 ## Stages
 
-Triage, then Design, then Implement, then Review. Each stage writes its deliverable into the task folder. Triage sets one route. The Phase 1 triage agent is `pkg/triage`. Design starts only when that route is `spec` and a person has approved the triage. The Phase 2 design is accepted in `docs/phase-2-plan.md`. The design prompt stays a placeholder until that plan is implemented.
-
-Design creates the branch and the draft pull request. Implement and Review prompts are still placeholders. Timeout handling is specified in `hosted-agents.md`.
+Triage, then Design, then Implement, then Review. Each stage writes its deliverable into the task folder. Triage sets one route. The Phase 1 triage agent is `pkg/triage`. Design starts only when that route is `spec` and a person has approved the triage. The Phase 2 design agent is `pkg/design`. Implement and Review prompts are still placeholders. Timeout handling is specified in `hosted-agents.md`.
 
 ## Task identity
 

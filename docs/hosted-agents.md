@@ -12,7 +12,7 @@ Phase 0b locks the operating model. This repository ships the docs and idempoten
 6. Artifacts go in `instances/<project>/tasks/<short-title>-<uuid>/`.
 7. Stage instructions: `instances/<project>/agents/<stage>/prompt.md` if present, otherwise `agents/<stage>/prompt.md`.
 
-Phase 0 does not poll for issues, and a person does not create task folders by hand. That sentence is the Phase 0 rule. Phase 1 is `pkg/triage`: a person or a schedule runs `node pkg/triage/cli.js`. The cron that starts a cloud agent is `terraform/automations/triage/`. Applying it needs a Cursor credential and is left to the person who holds it.
+Phase 0 does not poll for issues, and a person does not create task folders by hand. That sentence is the Phase 0 rule. Phase 1 is `pkg/triage`: a person or a schedule runs `node pkg/triage/cli.js`. The cron that starts a cloud agent is `terraform/automations/triage/`. Applying it needs a Cursor credential and is left to the person who holds it. Phase 2 is `pkg/design`: a person or a schedule runs `node pkg/design/cli.js`. The cron that starts a cloud agent is `terraform/automations/design/`. Applying it waits on the credential ADR and is left to the person who holds `CURSOR_TOKEN`.
 
 Pushes and pull requests go to the writable repository only. How that run authenticates is a later ADR. Phase 0 stores URLs only. Use GitHub Actions or Cursor secrets when a later phase needs credentials. Do not commit them.
 
