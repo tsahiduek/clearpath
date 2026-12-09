@@ -202,7 +202,7 @@ tests/            Vitest for init, branch names, and prompt paths
 .github/workflows CI runs npm test on push and pull request
 ```
 
-Supporting docs: [architecture](architecture.md), [instance config](instance-config.md), [hosted agents](hosted-agents.md), [phase map](phase-map.md), [Phase 0 plan](phase-0-plan.md), [Phase 1 plan](phase-1-plan.md).
+Supporting docs: [architecture](architecture.md), [instance config](instance-config.md), [hosted agents](hosted-agents.md), [phase map](phase-map.md), [Phase 0 plan](phase-0-plan.md), [Phase 1 plan](phase-1-plan.md), [Phase 2 plan](phase-2-plan.md).
 
 ---
 
@@ -236,7 +236,7 @@ Phase 0 does not run Triage, Design, Implement, or Review. The files under `agen
 
 **Kickoff:** [Phase 1 triage agent](https://github.com/tsahiduek/clearpath/issues/2), on this repo.
 
-**Design:** [phase-1-plan.md](phase-1-plan.md) (proposed). This section stays the phase boundary. That plan is the contract for the note, the three routes, the selector, and the tests. It does not implement them.
+**Design:** [phase-1-plan.md](phase-1-plan.md) (accepted). This section stays the phase boundary. That plan is the contract for the note, the three routes, the selector, and the tests. It does not implement them.
 
 The agent lives in `pkg/triage`. In generic mode it takes the oldest open issue that has no `clearpath:` label, or that has `clearpath:ready-for-triage`. An empty list exits 0 with no model call. The route is `needs_info`, `already_resolved`, `spec`, or `duplicate`. A duplicate is closed with a reference to the older issue. The decisions are ADR-0004 through ADR-0008. The contract is [phase-1-plan.md](phase-1-plan.md).
 
@@ -276,7 +276,11 @@ Local tests pass. A local run writes a complete `triage.md`, sets one route labe
 
 ## 8. Phase 2 — Design
 
-The design agent turns a triage whose route is `spec` into a design, a branch, and one draft spec pull request. A person approves that pull request. When it merges, Design adds the label `clearpath:fast-track`, which means implementation may start.
+**Kickoff:** [Phase 2 design agent](https://github.com/tsahiduek/clearpath/issues/6), on this repo.
+
+**Design:** [phase-2-plan.md](phase-2-plan.md) (accepted). This section stays the phase boundary. That plan is the contract for the spec, the branch, the draft pull request, and the tests. It does not implement them.
+
+The design agent turns a triage whose route is `spec` into a design, a branch, and one draft spec pull request. A person approves that pull request. Design adds the label `clearpath:fast-track` when that approval is recorded, and leaves the pull request open. The label means implementation may start on that same branch and pull request. The person merges it after Review. The phase plan is the contract for that timing: merging at approval time would close the only pull request on the task branch.
 
 ### Inputs
 
@@ -293,7 +297,7 @@ The design agent turns a triage whose route is `spec` into a design, a branch, a
 - Approval request on the draft pull request
 - Snapshot under `approvals/`
 
-`design.md` covers the problem and constraints from triage, the proposed change, the areas to touch, the test plan, and the remaining risks. A design-spec ADR may tighten that shape.
+`design.md` covers the problem and constraints from triage, the proposed change, the areas to touch, the test plan, and the remaining risks. [ADR-0011](../adrs/ADR-0011-design-spec-schema.md) is the schema for that shape.
 
 ### 8a. Local
 
@@ -311,15 +315,17 @@ Then replace `agents/design/prompt.md`.
 
 ### 8b. Hosted
 
-The same steps against the real writable repository: create the branch, push the design commit if the design lives in-repo as well as in the pull request body, open the draft pull request, and request approval. Pushes go only to the writable target. Credentials come from GitHub Actions or Cursor secrets, under the auth ADR. Until that ADR exists, hosted push stays behind it; local tests can use a stand-in, as Phase 0 tests do for the GitHub API.
+The same steps against the real writable repository: create the branch, push the design commit if the design lives in-repo as well as in the pull request body, open the draft pull request, and request approval. The phase plan resolves that condition: the design stays in the task folder and the pull request body. The branch commit is empty so GitHub can open the pull request. The target repository does not receive a copy of `design.md`. Pushes go only to the writable target. Credentials come from GitHub Actions or Cursor secrets, under the auth ADR. Until that ADR exists, hosted push stays behind it; local tests can use a stand-in, as Phase 0 tests do for the GitHub API.
 
 ### Candidate ADRs
 
-- Design spec schema
-- Draft pull request as the design review surface
-- Auth for push and pull request, if this phase is the one that needs it
+Accepted with the Phase 2 plan:
 
-The branch name is already locked. An ADR records it only if Phase 2 has to change it.
+- [ADR-0011](../adrs/ADR-0011-design-spec-schema.md) — design spec schema
+- [ADR-0012](../adrs/ADR-0012-draft-pull-request-review-surface.md) — draft pull request as the design review surface
+- [ADR-0013](../adrs/ADR-0013-design-tools.md) — design helpers are functions, and the CLI is the adapter
+
+Auth for push and pull request stays a later ADR. Phase 2 does not choose it. The branch name is already locked. An ADR records it only if Phase 2 has to change it.
 
 ### Done when
 
@@ -497,6 +503,8 @@ Phase 5, if it is built, adds the personal digest at the end. The demo is comple
 
 ## Next
 
-Phase 1 is the open issue on this repo: [Phase 1 triage agent](https://github.com/tsahiduek/clearpath/issues/2).
+Phase 1 is implemented in `pkg/triage`. The contract is [phase-1-plan.md](phase-1-plan.md).
 
-The proposed design is [phase-1-plan.md](phase-1-plan.md). It decides the note shape, the approval phrases, and the tests. Implementation follows approval of that plan. This system plan does not implement the agent.
+Phase 2 is the open issue on this repo: [Phase 2 design agent](https://github.com/tsahiduek/clearpath/issues/6).
+
+The accepted design is [phase-2-plan.md](phase-2-plan.md). It decides the spec shape, the draft pull request, and the tests. Implementation follows [phase-2b-implementation.md](phase-2b-implementation.md). This system plan does not implement the agent.
