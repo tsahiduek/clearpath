@@ -1,6 +1,6 @@
 # ClearPath Phase 2 Plan — Design
 
-**Status:** Proposed. Implement it only after this plan is accepted. This document does not implement the agent.
+**Status:** Accepted. Implement it from [phase-2b-implementation.md](phase-2b-implementation.md). Do not reopen the decisions below.
 **Date:** 6 Dec 2026
 **Issue:** [Phase 2 design agent](https://github.com/tsahiduek/clearpath/issues/6)
 
@@ -446,4 +446,4 @@ An eval fails when `problem`, `constraints`, or `proposed_change` is empty, when
 
 ## Approval
 
-Proposed. ADR-0011, ADR-0012, and ADR-0013 are proposed with this plan. Accepting the plan accepts those records. This document does not implement the agent.
+Accepted. ADR-0011, ADR-0012, and ADR-0013 are accepted with this plan. This document does not implement the agent.

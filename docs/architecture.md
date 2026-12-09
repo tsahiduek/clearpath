@@ -32,7 +32,7 @@ Significant platform decisions are ADRs under `/adrs`. Instance notes stay in `i
 
 ## Stages
 
-Triage, then Design, then Implement, then Review. Each stage writes its deliverable into the task folder. Triage sets one route. The Phase 1 triage agent is `pkg/triage`. Design starts only when that route is `spec` and a person has approved the triage. The Phase 2 design is proposed in `docs/phase-2-plan.md`. The design prompt stays a placeholder until that plan is accepted.
+Triage, then Design, then Implement, then Review. Each stage writes its deliverable into the task folder. Triage sets one route. The Phase 1 triage agent is `pkg/triage`. Design starts only when that route is `spec` and a person has approved the triage. The Phase 2 design is accepted in `docs/phase-2-plan.md`. The design prompt stays a placeholder until that plan is implemented.
 
 Design creates the branch and the draft pull request. Implement and Review prompts are still placeholders. Timeout handling is specified in `hosted-agents.md`.
 
