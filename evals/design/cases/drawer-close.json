@@ -1,0 +1,6 @@
+{
+  "name": "drawer-close",
+  "title": "@medusajs/ui: Drawer and FocusModal close (X) button has no accessible name",
+  "area": "drawer",
+  "triage_markdown": "# Triage\n\nIssue: https://github.com/tsahiduek/medusa/issues/1\nTitle: @medusajs/ui: Drawer and FocusModal close (X) button has no accessible name\n\n## Route\n\nspec\n\n## Summary\n\nDrawer.Header and FocusModal.Header render a close button with no accessible name.\n\n## Affected areas\n\n- packages/design-system/ui/src/components/drawer/drawer.tsx\n- packages/design-system/ui/src/components/focus-modal/focus-modal.tsx\n\n## Risk\n\nlow\n\n## Suggested approach\n\nPut an accessible name on both IconButtons.\n"
+}

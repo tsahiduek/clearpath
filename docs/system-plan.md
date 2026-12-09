@@ -505,6 +505,6 @@ Phase 5, if it is built, adds the personal digest at the end. The demo is comple
 
 Phase 1 is implemented in `pkg/triage`. The contract is [phase-1-plan.md](phase-1-plan.md).
 
-Phase 2 is the open issue on this repo: [Phase 2 design agent](https://github.com/tsahiduek/clearpath/issues/6).
+Phase 2 is implemented in `pkg/design`. The contract is [phase-2-plan.md](phase-2-plan.md).
 
-The accepted design is [phase-2-plan.md](phase-2-plan.md). It decides the spec shape, the draft pull request, and the tests. Implementation follows [phase-2b-implementation.md](phase-2b-implementation.md). This system plan does not implement the agent.
+The accepted design decides the spec shape, the draft pull request, and the tests. This system plan does not restate the agent.

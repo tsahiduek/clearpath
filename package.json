@@ -14,7 +14,9 @@
     "init:instance": "node scripts/init-instance.mjs",
     "init:task": "node scripts/init-task.mjs",
     "triage": "node pkg/triage/cli.js",
-    "eval:triage": "node evals/triage/run.js"
+    "design": "node pkg/design/cli.js",
+    "eval:triage": "node evals/triage/run.js",
+    "eval:design": "node evals/design/run.js"
   },
   "dependencies": {
     "yaml": "^2.9.1"

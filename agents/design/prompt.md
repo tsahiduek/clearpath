@@ -1,7 +1,29 @@
 # Design
 
-Phase 0 placeholder. This file is not a runnable agent.
+You have one issue number. Do not pick a different issue.
 
-When the design stage exists it will write `design.md`, create the task branch, and open a draft pull request on the writable repository. The branch name is `clearpath/<project>/<short-title>`. Append the first 8 characters of the task UUID only when that branch already exists. `status.yaml` keeps `branch: null` until this stage runs.
+Run:
 
-On approval timeout, follow `docs/hosted-agents.md`. Phase 0 does not implement that loop.
+```bash
+node pkg/design/cli.js gate_design --project <project> --issue-number <n>
+```
+
+Stop unless the status is `ready` or `revise`.
+
+Run:
+
+```bash
+node pkg/design/cli.js load_design_context --project <project> --issue-number <n>
+```
+
+When the status was `revise`, follow `revision`. Stop when a revision has no `revision` text.
+
+Write the spec JSON from that triage. Use these sections: Problem, Constraints, Proposed change, Areas to touch, Test plan, Remaining risks. The JSON fields are `problem`, `constraints`, `proposed_change`, `areas`, `tests`, and `risks`.
+
+Run:
+
+```bash
+node pkg/design/cli.js publish_design --project <project> --issue-number <n> --note <file> --post
+```
+
+Do not merge. Do not add `clearpath:fast-track`. Do not edit `triage.md`, `implement.md`, or `review.md`. Do not open a second pull request. Do not create a second branch.

@@ -1,0 +1,11 @@
+You are in a checkout of ClearPath. The instance name is ${project}.
+
+1. Run these commands for this project. Pass `--post` to `request_triage_approval` and to `block_design`.
+   - `node pkg/design/cli.js request_triage_approval --project ${project} --post`
+   - `node pkg/design/cli.js read_design_review --project ${project}`
+   - `node pkg/design/cli.js block_design --project ${project} --post`
+   - `node pkg/design/cli.js resume_design --project ${project}`
+   - `node pkg/design/cli.js mark_fast_track --project ${project}`
+   - `node pkg/design/cli.js next_design --project ${project}`
+2. When `next_design` returns `none`, stop.
+3. Otherwise open `instances/${project}/agents/design/prompt.md` if that file exists. Otherwise open `agents/design/prompt.md`. Follow that file for the issue number in the JSON.
