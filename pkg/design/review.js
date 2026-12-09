@@ -23,7 +23,7 @@ async function reviewOne(task, github, now) {
     return { status: "waiting", issue_number: issueNumber };
   }
   const events = await reviewDecisionEvents(github, pullNumberFromUrl(task.status.draft_pr_url), task.status.updated_at);
-  const winner = pickDecision(events.filter((event) => event.kind === "approve" || event.kind === "revise"));
+  const winner = pickDecision(qualifying(events));
   if (!winner) return { status: "waiting", issue_number: issueNumber };
   if (winner.kind === "approve") {
     await writeStatus(task, { approval: "approved", stage: "design" }, now);
@@ -49,8 +49,8 @@ async function resumeOne(task, github, now) {
     return { status: "skipped", issue_number: issueNumber };
   }
   const events = await reviewDecisionEvents(github, pullNumberFromUrl(task.status.draft_pr_url), task.status.updated_at);
-  const winner = pickDecision(events);
-  if (!winner || winner.kind === "other") return { status: "blocked", issue_number: issueNumber };
+  const winner = pickDecision(qualifying(events));
+  if (!winner) return { status: "blocked", issue_number: issueNumber };
   if (winner.kind === "approve") {
     await writeStatus(task, { approval: "approved", stage: "design", blocked: CLEARED }, now);
     return { status: "approved", issue_number: issueNumber };
@@ -58,6 +58,10 @@ async function resumeOne(task, github, now) {
   await writeRevision(task, winner.text, now);
   await writeStatus(task, { approval: "changes_requested", stage: "design", blocked: CLEARED }, now);
   return { status: "changes_requested", issue_number: issueNumber };
+}
+
+function qualifying(events) {
+  return events.filter((event) => event.kind === "approve" || event.kind === "revise");
 }
 
 async function writeRevision(task, text, now) {

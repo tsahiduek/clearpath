@@ -294,6 +294,13 @@ describe("design", () => {
     expect(await listFiles(world.taskDir, "design-revision-")).toEqual([]);
 
     await asBlocked(world);
+    await reply(world, { kind: "comment", body: "approve", login: "ada", permission: "write", at: LATER });
+    await reply(world, { kind: "comment", body: "thanks", login: "ada", permission: "write", at: LATEST });
+    expect((await resumeDesign(input(world, { now: new Date("2026-01-03T05:00:00Z") }))).status).toBe("approved");
+    expect((await readStatus(world)).stage).toBe("design");
+    expect(await listFiles(world.taskDir, "design-revision-")).toEqual([]);
+
+    await asBlocked(world);
     await reply(world, { kind: "comment", body: "approve", login: "lee", permission: "read", at: LATER });
     await reply(world, { kind: "review", state: "CHANGES_REQUESTED", body: "nope", login: "lee", permission: "read", at: LATER });
     expect((await resumeDesign(input(world))).status).toBe("blocked");
