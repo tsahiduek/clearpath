@@ -143,7 +143,16 @@ async function sendApprovalComments(github, task, { post, now, forceSnapshot = f
       await github.postComment(task.status.issue_number, pointer);
     }
   }
-  if (post || forceSnapshot) await writeRequestSnapshot(task, design, now);
+  if (forceSnapshot || (post && !(await designRequestExists(task)))) await writeRequestSnapshot(task, design, now);
+}
+
+async function designRequestExists(task) {
+  try {
+    const names = await fs.readdir(path.join(task.dir, "approvals"));
+    return names.some((name) => name.startsWith("design-request-") && name.endsWith(".md"));
+  } catch {
+    return false;
+  }
 }
 
 async function writeRequestSnapshot(task, design, now) {

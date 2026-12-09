@@ -120,12 +120,21 @@ describe("design", () => {
     await approve(world);
     const notePath = await writeNote(world.root, specNote());
     await publishDesign(input(world, { notePath }));
+    const firstRequests = await listFiles(world.taskDir, "design-request-");
+    expect(firstRequests).toHaveLength(1);
     await publishDesign(input(world, { notePath, post: true }));
     expect(world.github.state.commits).toHaveLength(1);
     expect(world.github.state.pulls).toHaveLength(1);
     const approval = world.github.state.comments.find((comment) => comment.body.startsWith("## Design approval"));
     expect(approval).toBeTruthy();
     expect(approval.number).toBe(world.github.state.pulls[0].number);
+    expect(await listFiles(world.taskDir, "design-request-")).toEqual(firstRequests);
+
+    await fs.rm(path.join(world.taskDir, "approvals", firstRequests[0]));
+    await publishDesign(input(world, { notePath, post: true }));
+    expect(world.github.state.pulls).toHaveLength(1);
+    expect(world.github.state.comments.filter((comment) => comment.body.startsWith("## Design approval"))).toHaveLength(1);
+    expect(await listFiles(world.taskDir, "design-request-")).toHaveLength(1);
   });
 
   it("stays waiting when triage is not approved", async () => {
